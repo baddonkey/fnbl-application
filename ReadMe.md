@@ -1,6 +1,8 @@
 # FNBL - Files Need Better Locations (0.0.1)
 File your documents into the right folder with the help of a LLM, and give them better names first if needed.
 
+New to FNBL? Read the [user manual](docs/UserManual.md).
+
 ![Suggest a better name](docs/names.png)
 
 ![Suggest a better location](docs/hero-shot.png)
