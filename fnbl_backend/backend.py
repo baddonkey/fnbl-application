@@ -1,0 +1,519 @@
+import logging
+from dataclasses import dataclass
+from pathlib import Path
+
+from PySide6.QtCore import Property, QModelIndex, QObject, QUrl, Signal, Slot
+from PySide6.QtGui import QDesktopServices
+
+from fnbl_backend.file_table import FileItem, FileTableModel
+from fnbl_backend.locator import Suggestion
+from fnbl_backend.move_worker import MoveWorker, RenameWorker
+from fnbl_backend.mover import remove_if_empty
+from fnbl_backend.namer import clean_filename
+from fnbl_backend.prompts import LOCATIONS, NAMES
+from fnbl_backend.scan_worker import ScanWorker
+from fnbl_backend.settings import Settings
+from fnbl_backend.structure import Target
+from fnbl_backend.suggest import LocationWorker, NameWorker, SuggestWorker
+from fnbl_backend.target_model import TargetModel
+from fnbl_backend.treemodel import TreeModel
+
+logger = logging.getLogger(__name__)
+
+
+@dataclass(frozen=True)
+class Batch:
+    """What was renamed or moved with one click."""
+
+    mode: str
+    pairs: list[tuple[Path, Path]]  # original, current
+
+
+class Backend(QObject):
+    treeReloaded = Signal()
+    folderOpened = Signal(QModelIndex)
+    messageChanged = Signal()
+    runningChanged = Signal()
+    progressChanged = Signal()
+    statusChanged = Signal()
+    canUndoChanged = Signal()
+    targetsMissing = Signal()
+
+    def __init__(
+        self,
+        tree: TreeModel,
+        table: FileTableModel,
+        targets: TargetModel,
+        settings: Settings,
+        parent=None,
+    ):
+        super().__init__(parent)
+        self._tree = tree
+        self._table = table
+        self._targets = targets
+        self._settings = settings
+        self._folder: Path | None = None
+        self._worker: SuggestWorker | MoveWorker | ScanWorker | None = None
+        self._history: list[Batch] = []  # of both modes, to be undone in reverse order
+        self._done: list[tuple[Path, Path]] = []  # results of the running move or undo
+        self._problems: list[tuple[Path, str]] = []
+        self._created: set[Path] = set()  # folders created by moves
+        self._message = ""
+        self._progress = 0
+        self._status = ""
+        targets.added.connect(lambda target: self._refresh([target]))
+
+    # -- the folder structure of the targets
+
+    @Slot(int)
+    def refreshTarget(self, row: int):
+        self._refresh(self._targets.targets[row : row + 1])
+
+    @Slot()
+    def refreshAllTargets(self):
+        self._refresh(self._targets.targets)
+
+    def _refresh(self, targets: list[Target]):
+        if self._worker is not None or not targets:
+            return
+        worker = ScanWorker(self._targets.cache, targets, self)
+        worker.scanned.connect(self._scanned)
+        worker.failed.connect(self._scan_failed)
+        self._start(worker, self._scan_finished)
+
+    @Slot(object)
+    def _scanned(self, target: Target):
+        self._targets.structure_changed(target)
+
+    @Slot(object, str)
+    def _scan_failed(self, target: Target, message: str):
+        self._targets.structure_changed(target, message)
+
+    @Slot()
+    def _scan_finished(self):
+        self._set_message("Cancelled" if self._worker.cancelled else "Target folders refreshed")
+        self._release_worker()
+
+    # -- state shown in the UI
+
+    @Property(str, notify=messageChanged)
+    def message(self) -> str:
+        return self._message
+
+    @Property(bool, notify=runningChanged)
+    def running(self) -> bool:
+        return self._worker is not None
+
+    @Property(int, notify=progressChanged)
+    def progress(self) -> int:
+        return self._progress
+
+    @Property(str, notify=statusChanged)
+    def status(self) -> str:
+        return self._status
+
+    @Property(bool, notify=canUndoChanged)
+    def canUndo(self) -> bool:
+        return bool(self._history)
+
+    @Property(str, notify=canUndoChanged)
+    def undoText(self) -> str:
+        renamed = self._history and self._history[-1].mode == NAMES
+        return "Undo Rename" if renamed else "Undo Move"
+
+    def _set_message(self, message: str):
+        self._message = message
+        self.messageChanged.emit()
+
+    @Slot(str)
+    def _set_status(self, status: str):
+        self._status = status
+        self.statusChanged.emit()
+
+    @Slot(int)
+    def _set_progress(self, progress: int):
+        self._progress = progress
+        self.progressChanged.emit()
+
+    # -- browsing the source folder
+
+    @Slot(QUrl)
+    def openFolder(self, folder_url: QUrl):
+        self.open_folder(Path(folder_url.toLocalFile()))
+        self._settings.source_folder = folder_url.toLocalFile()
+
+    def open_folder(self, folder: Path):
+        self._tree.clear()
+        root = self._tree.add_node(self._tree, folder.name or str(folder), str(folder))
+        self._tree.load_children(root.index())
+        self.treeReloaded.emit()
+
+    @Slot(QModelIndex)
+    def treeNodeSelected(self, index: QModelIndex):
+        path = index.data(TreeModel.AbsolutePathRole)
+        if path:
+            self._folder = Path(path)
+            self._set_message(path)
+            self._reload_files()
+
+    @Slot(QModelIndex)
+    def treeNodeExpanded(self, index: QModelIndex):
+        self._tree.load_children(index)
+
+    @Slot()
+    def refresh(self):
+        if self._folder:
+            self._tree.sync(self._folder)
+        self._reload_files()
+
+    def _reload_files(self):
+        if self._folder is None:
+            return
+        try:
+            self._table.reload(self._folder)
+        except OSError as error:
+            logger.warning("Cannot read %s: %s", self._folder, error)
+            self._table.clear()
+            self._set_message(f"Cannot read {self._folder}")
+
+    @Slot(int)
+    def openFile(self, row: int):
+        item = self._table.item_at(row)
+        if item and item.is_folder:
+            self._tree.load_children(self._tree.find(item.path.parent).index())
+            node = self._tree.find(item.path)
+            if node:
+                self.folderOpened.emit(node.index())
+        elif item:
+            QDesktopServices.openUrl(QUrl.fromLocalFile(str(item.path)))
+
+    # -- names or locations
+
+    @Slot(str)
+    def setMode(self, mode: str):
+        self._table.set_mode(mode)
+        self._settings.setMode(mode)
+
+    @Slot("QVariantList")
+    def suggest(self, rows):
+        if self._worker is not None:
+            return
+        items = [self._table.item_at(int(row)) for row in rows]
+        items = [item for item in items if item]
+        if self._table.mode == NAMES:
+            self._suggest_names(items)
+        else:
+            self._suggest_locations(items)
+
+    @Slot(int)
+    def discard(self, row: int):
+        """Discard the suggestion of the current mode only."""
+        if self._table.mode == NAMES:
+            self._table.set_name(row)
+        else:
+            self._table.set_suggestion(row)
+            self._table.set_keep_folder(row, False)
+
+    # -- suggesting and accepting a name
+
+    def _suggest_names(self, items: list[FileItem]):
+        files = [(item.path, item.name_hint) for item in items if not item.is_folder]
+        if not files:
+            self._set_message("Select one or more files first. Folders are not renamed.")
+            return
+        worker = NameWorker(files, *self._llm(NAMES), parent=self)
+        worker.suggested.connect(self._name_suggested)
+        worker.failed.connect(self._name_failed)
+        self._start(worker, self._suggest_finished)
+
+    def _llm(self, mode: str) -> tuple[str, str, str]:
+        settings = self._settings
+        return settings.ollamaUrl, settings.modelName, settings.prompt_text(mode)
+
+    @Slot(object, object)
+    def _name_suggested(self, file: Path, name: str):
+        note = "The name is fine already" if name == file.name else ""
+        self._table.set_name(self._table.row_of(file), name, note)
+
+    @Slot(object, str)
+    def _name_failed(self, file: Path, message: str):
+        self._table.set_name(self._table.row_of(file), "", message, failed=True)
+
+    @Slot("QVariantList")
+    def rename(self, rows):
+        if self._worker is not None:
+            return
+        jobs = []
+        for row in sorted({int(row) for row in rows}):
+            item = self._table.item_at(row)
+            if not item or not item.renamable:
+                continue
+            try:
+                name = clean_filename(item.new_name, item.path)
+            except ValueError as error:
+                self._table.set_name(row, item.new_name, str(error), failed=True)
+                continue
+            if name == item.path.name:
+                self._table.set_name(row)
+            else:
+                jobs.append((item.path, name))
+        if not jobs:
+            self._set_message("Nothing to rename. Let the system suggest a name or type one.")
+            return
+        worker = RenameWorker(jobs, self._targets.cache, parent=self)
+        self._start_moving(worker, self._rename_finished)
+
+    @Slot()
+    def _rename_finished(self):
+        for old, new in self._done:
+            self._table.renamed(old, new, f"Renamed, before: {old.name}")
+        for old, message in self._problems:
+            row = self._table.row_of(old)
+            item = self._table.item_at(row)
+            if item:
+                self._table.set_name(row, item.new_name, f"Not renamed: {message}", failed=True)
+        self._remember(NAMES)
+        self._report("renamed")
+        self._release_worker()
+
+    # -- suggesting a location
+
+    def _suggest_locations(self, items: list[FileItem]):
+        if not self._targets.targets:
+            self.targetsMissing.emit()
+            return
+        files = [(item.path, item.hint) for item in items]
+        if not files:
+            self._set_message("Select one or more files or folders first")
+            return
+
+        worker = LocationWorker(
+            files,
+            *self._llm(LOCATIONS),
+            targets=self._targets.targets,
+            cache=self._targets.cache,
+            parent=self,
+        )
+        worker.suggested.connect(self._suggested)
+        worker.failed.connect(self._failed)
+        self._start(worker, self._suggest_finished)
+
+    @Slot()
+    def cancel(self):
+        if self._worker is not None:
+            self._set_status("Cancelling after the current step ...")
+            self._worker.requestInterruption()
+
+    @Slot(object, object)
+    def _suggested(self, file: Path, suggestion: Suggestion):
+        row = self._table.row_of(file)
+        folder = suggestion.folder
+        if folder is None:
+            self._table.set_suggestion(row, None, "No suitable folder", suggestion.reason)
+        elif _same_folder(folder.path, file.parent):
+            self._table.set_suggestion(
+                row, None, folder.label, f"Already in the right place. {suggestion.reason}"
+            )
+        else:
+            self._table.set_suggestion(row, folder.path, folder.label, suggestion.reason)
+
+    @Slot(object, str)
+    def _failed(self, file: Path, message: str):
+        self._table.set_suggestion(
+            self._table.row_of(file), None, "No suggestion", message, failed=True
+        )
+
+    @Slot()
+    def _suggest_finished(self):
+        worker = self._worker
+        for target in self._targets.targets:
+            self._targets.structure_changed(target)  # may have been read just now
+        if worker.error:
+            self._set_message(worker.error)
+        elif worker.cancelled:
+            self._set_message("Cancelled")
+        else:
+            self._set_message("Done. Check the suggestions before you accept them.")
+        self._release_worker()
+
+    @Slot(int, QUrl)
+    def chooseLocation(self, row: int, folder_url: QUrl):
+        """Override the suggestion by a folder of one of the targets."""
+        folder = Path(folder_url.toLocalFile())
+        # the innermost target wins if targets are nested
+        matches = [t for t in self._targets.targets if folder.is_relative_to(t.path)]
+        if not matches or not folder.is_dir():
+            self._set_message(f"{folder} does not belong to one of the targets")
+            return
+        item = self._table.item_at(row)
+        if item and item.is_folder and folder.is_relative_to(item.path):
+            self._set_message("A folder cannot be moved into itself")
+            return
+        target = max(matches, key=lambda t: len(t.path.parts))
+        label = "/".join((target.name, *folder.relative_to(target.path).parts))
+        self._table.set_suggestion(row, folder, label, "Chosen manually")
+
+    @Slot(int, result=QUrl)
+    def locationUrl(self, row: int) -> QUrl:
+        """Where the dialog to choose a location starts."""
+        item = self._table.item_at(row)
+        if item and item.destination:
+            return QUrl.fromLocalFile(str(item.destination))
+        targets = self._targets.targets
+        return QUrl.fromLocalFile(str(targets[0].path)) if targets else QUrl()
+
+    @Slot("QVariantList", bool)
+    def keepFolder(self, rows, keep: bool):
+        """Whether to recreate the folder of the files below their suggested location."""
+        for row in rows:
+            self._table.set_keep_folder(int(row), keep)
+
+    # -- moving
+
+    @Slot("QVariantList")
+    def move(self, rows):
+        if self._worker is not None:
+            return
+        items = [self._table.item_at(row) for row in sorted({int(row) for row in rows})]
+        items = [item for item in items if item and item.movable]
+        if not items:
+            self._set_message("Nothing to move. Let the system suggest a location first.")
+            return
+        targets = self._targets.targets
+        if any(t.path.is_relative_to(item.path) for item in items for t in targets):
+            self._set_message("A folder which contains a target cannot be moved")
+            return
+        folders = {item.destination / item.subfolder for item in items if item.subfolder}
+        self._created |= {folder for folder in folders if not folder.exists()}
+        jobs = [(item.path, item.destination, item.subfolder) for item in items]
+        self._start_moving(MoveWorker(jobs, self._targets.cache, parent=self), self._move_finished)
+
+    @Slot()
+    def undo(self):
+        if self._worker is not None or not self._history:
+            return
+        batch = self._history[-1]
+        kind = RenameWorker if batch.mode == NAMES else MoveWorker
+        # in reverse, as a file may have taken over the old name of another one
+        worker = kind(batch.pairs[::-1], self._targets.cache, undo=True, parent=self)
+        self._start_moving(worker, self._undo_finished)
+
+    def _remember(self, mode: str):
+        if self._done:
+            self._history.append(Batch(mode, self._done))
+            self.canUndoChanged.emit()
+
+    def _report(self, verb: str):
+        count = len(self._done)
+        if self._problems:
+            self._set_message(f"{count} {verb}, {len(self._problems)} failed")
+        elif self._worker.cancelled:
+            self._set_message(f"Cancelled, {count} {verb}")
+        elif count == 1:
+            self._set_message(f"1 {verb}: {self._done[0][1]}")
+        else:
+            self._set_message(f"{count} {verb}")
+
+    def _start_moving(self, worker: MoveWorker, finished):
+        self._done = []
+        self._problems = []
+        worker.moved.connect(self._moved)
+        worker.failed.connect(self._move_failed)
+        self._start(worker, finished)
+
+    @Slot(object, object)
+    def _moved(self, source: Path, destination: Path):
+        self._done.append((source, destination))
+
+    @Slot(object, str)
+    def _move_failed(self, source: Path, message: str):
+        self._problems.append((source, message))
+
+    @Slot()
+    def _move_finished(self):
+        for source, _ in self._done:
+            row = self._table.row_of(source)
+            if row >= 0:
+                self._table.remove(row)
+        for source, message in self._problems:
+            row = self._table.row_of(source)
+            item = self._table.item_at(row)
+            if item:
+                self._table.set_suggestion(
+                    row, item.destination, item.location, f"Not moved: {message}", failed=True
+                )
+        for folder in {moved.parent for _, moved in self._done} & self._created:
+            self._targets.cache.add_folder(folder)
+        self._structure_moved()
+        self._remember(LOCATIONS)
+        self._report("moved and verified")
+        self._release_worker()
+
+    @Slot()
+    def _undo_finished(self):
+        batch = self._history.pop()
+        undone = {original for original, _ in self._done}
+        if batch.mode == NAMES:
+            for original, current in reversed(batch.pairs):
+                if original in undone:
+                    self._table.renamed(current, original)
+        # take back folders which were created by the move
+        for folder in self._created & {pair[1].parent for pair in batch.pairs if pair[0] in undone}:
+            remove_if_empty(folder)
+            if not folder.exists():
+                self._created.discard(folder)
+                self._targets.cache.remove_folder(folder)
+        remaining = [pair for pair in batch.pairs if pair[0] not in undone]
+        # If nothing worked, drop the batch, or it would block the older ones.
+        if remaining and (undone or self._worker.cancelled):
+            self._history.append(Batch(batch.mode, remaining))
+
+        if self._problems:
+            self._set_message(f"{len(undone)} undone, failed: {self._problems[0][1]}")
+        else:
+            self._set_message(f"{len(undone)} item(s) {'renamed' if batch.mode == NAMES else 'moved'} back")
+        self.canUndoChanged.emit()
+        self._structure_moved()
+        self._reload_files()
+        self._release_worker()
+
+    def _structure_moved(self):
+        """Show moved and created folders in the tree and in the list of targets."""
+        parents = {path.parent for pair in self._done for path in pair}
+        for folder in parents | {parent.parent for parent in parents}:
+            self._tree.sync(folder)
+        for target in self._targets.targets:
+            self._targets.structure_changed(target)
+
+    # -- the worker, only one at a time
+
+    def _start(self, worker, finished):
+        self._worker = worker
+        worker.statusChanged.connect(self._set_status)
+        worker.progressChanged.connect(self._set_progress)
+        worker.finished.connect(finished)
+        self._set_progress(0)
+        self._set_status("Starting ...")
+        self.runningChanged.emit()
+        worker.start()
+
+    def _release_worker(self):
+        worker, self._worker = self._worker, None
+        worker.deleteLater()
+        self.runningChanged.emit()
+
+    def stop(self, milliseconds: int = 3000) -> bool:
+        """Stop the worker. False if it is still waiting for the LLM."""
+        if self._worker is None:
+            return True
+        self._worker.requestInterruption()
+        if isinstance(self._worker, MoveWorker):
+            return self._worker.wait()  # completes the current file
+        return self._worker.wait(milliseconds)
+
+
+def _same_folder(a: Path, b: Path) -> bool:
+    try:
+        return a.samefile(b)
+    except OSError:
+        return a == b

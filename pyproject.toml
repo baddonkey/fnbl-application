@@ -1,0 +1,69 @@
+[build-system]
+requires = ["setuptools>=75", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "fnbl-application"
+version = "0.0.1"
+description = "Files Need Better Locations (FNBL)."
+requires-python = ">=3.12"
+dependencies = [
+    "PySide6>=6.12.0",
+    "tika==3.3.2",
+    "ollama==0.6.3",
+    "PyMuPDF",
+]
+
+[project.optional-dependencies]
+dev = ["pytest"]
+
+[project.scripts]
+fnbl-application = "fnbl_backend.app:main"
+
+[tool.setuptools]
+packages = ["FnblApp", "fnbl_backend"]
+
+[tool.setuptools.package-data]
+FnblApp = ["*.qml", "qmldir", "icons/*.svg", "app-icons/*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+
+[tool.pyside6-project]
+files = [
+    "main.py",
+    "FnblApp/Main.qml",
+    "FnblApp/SettingsDialog.qml",
+    "FnblApp/TargetsDialog.qml",
+    "FnblApp/TemplateEditor.qml",
+    "FnblApp/qmldir",
+    "fnbl_backend/app.py",
+    "fnbl_backend/backend.py",
+    "fnbl_backend/content.py",
+    "fnbl_backend/file_table.py",
+    "fnbl_backend/folder_mover.py",
+    "fnbl_backend/llm.py",
+    "fnbl_backend/locator.py",
+    "fnbl_backend/move_worker.py",
+    "fnbl_backend/mover.py",
+    "fnbl_backend/namer.py",
+    "fnbl_backend/prompts.py",
+    "fnbl_backend/scan_worker.py",
+    "fnbl_backend/settings.py",
+    "fnbl_backend/structure.py",
+    "fnbl_backend/structure_cache.py",
+    "fnbl_backend/suggest.py",
+    "fnbl_backend/target_model.py",
+    "fnbl_backend/tika_server.py",
+    "fnbl_backend/treemodel.py",
+]
+
+# Native application deployment
+[tool.pyside6.deploy]
+title = "FNBL"
+input_file = "main.py"
+exec_directory = "dist"
+icon = "FnblApp/app-icons/AppIcon.ico"
+mode = "standalone"
+extra_args = "--include-package-data=pymupdf --windows-console-mode=disable"
