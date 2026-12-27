@@ -5,6 +5,9 @@ All notable changes of FNBL. The versions follow [semantic versioning](https://s
 
 ## [Unreleased]
 
+- The manual explains how moves are checked by SHA-256.
+- PyMuPDF has a fixed version, so GitHub can report known vulnerabilities of it.
+
 ## [0.1.1] - 2026-12-27
 
 - MIT License.

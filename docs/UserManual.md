@@ -127,8 +127,15 @@ The folder is created if it does not exist. If you tick the box in a selected ro
 
 ### Is moving safe?
 
-Yes. FNBL first copies the file, then compares the copy with the original, and only then removes the original. If
-anything goes wrong, the original stays where it is, and the row shows the reason. Existing files are never overwritten.
+Yes. FNBL moves every file in three steps, also those in a folder:
+
+1. It copies the file to the new location.
+2. It calculates the **SHA-256 checksum** of the original and of the copy, and compares them. This is a kind of
+   fingerprint: if only a single bit differs, the checksums differ as well.
+3. Only if they are equal, it removes the original.
+
+If anything goes wrong, the original stays where it is, and the row shows the reason. Existing files are never
+overwritten. *Undo* checks the files in the same way. The log contains the checksum of every file moved on its own.
 
 ## 5. Hints
 
