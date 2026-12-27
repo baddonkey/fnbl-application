@@ -1,5 +1,9 @@
-# FNBL - Files Need Better Locations (0.0.1)
+# FNBL - Files Need Better Locations
 File your documents into the right folder with the help of a LLM, and give them better names first if needed.
+
+> [!WARNING]
+> **FNBL is in a very early alpha state.** Expect bugs, and changes which break existing settings or templates. FNBL renames
+> and moves your files, so keep a backup and try it with copies first.
 
 New to FNBL? Read the [user manual](docs/UserManual.md).
 
@@ -146,6 +150,24 @@ pytest
 pyside6-deploy --init
 pyside6-deploy
 ```
+
+## Versions
+
+FNBL uses [semantic versioning](https://semver.org), `MAJOR.MINOR.PATCH`. The [changelog](CHANGELOG.md) lists what changed.
+
+| Part | Increased when |
+|---|---|
+| MAJOR | something existing stops working as before: settings, templates or placeholders, or command line options |
+| MINOR | there is something new, and everything existing still works |
+| PATCH | only bugs were fixed |
+
+As long as MAJOR is 0, a new MINOR version may also break something.
+
+The version is shown in the window title and by `fnbl-application --version`. To release a new one:
+
+1. Change `__version__` in `fnbl_backend/__init__.py`. This is the only place in the code.
+2. In `CHANGELOG.md`, move the entries of *Unreleased* below a heading with the new version and the date.
+3. Run the tests, commit, and tag the commit: `git tag -a v0.2.0 -m "FNBL 0.2.0"`.
 
 ## Resources
 * Icons: https://lucide.dev/icons

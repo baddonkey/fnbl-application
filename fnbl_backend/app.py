@@ -9,6 +9,7 @@ from PySide6.QtGui import QGuiApplication, QIcon
 from PySide6.QtQuick import QQuickView
 from PySide6.QtQuickControls2 import QQuickStyle
 
+from fnbl_backend import __version__
 from fnbl_backend.backend import Backend
 from fnbl_backend.content import extract_content
 from fnbl_backend.file_table import FileTableModel
@@ -27,7 +28,7 @@ from fnbl_backend.treemodel import TreeModel
 BASE_DIR = Path(__file__).resolve().parent.parent
 DATA_DIR = Path.home() / ".fnbl-application"
 STRUCTURES_DIR = DATA_DIR / "structures"
-TITLE = "FNBL - Files Need Better Locations 0.0.1"
+TITLE = f"FNBL - Files Need Better Locations {__version__}"
 
 logger = logging.getLogger(__name__)
 
@@ -87,6 +88,7 @@ def run_gui(settings: Settings) -> int:
     app = QGuiApplication(sys.argv[:1])
     app.setWindowIcon(QIcon(str(BASE_DIR / "FnblApp/app-icons/AppIcon.png")))
     app.setApplicationName("FNBL")
+    app.setApplicationVersion(__version__)
     app.setOrganizationName("Baddonkey")
 
     tree = TreeModel()
@@ -131,6 +133,7 @@ def main() -> int:
     setup_logging()
 
     parser = argparse.ArgumentParser("fnbl-application", description="Files Need Better Locations")
+    parser.add_argument("--version", action="version", version=f"FNBL {__version__}")
     parser.add_argument("-f", "--filename", type=Path, help="suggest a location for this file or folder, without GUI")
     parser.add_argument("--move", action="store_true", help="also move the file given by -f")
     parser.add_argument("--hint", default="", help="tell the LLM where the file belongs")
@@ -142,6 +145,7 @@ def main() -> int:
     if (args.move or args.keep_folder) and not args.filename:
         parser.error("--move and --keep-folder require --filename")
 
+    logger.info("FNBL %s", __version__)
     settings = Settings(
         DATA_DIR / "settings.json",
         fnbn_path=Path.home() / ".fnbn-application" / "settings.json",
