@@ -113,6 +113,43 @@ Page {
                 ToolTip.visible: hovered
                 ToolTip.text: qsTr("Settings")
             }
+
+            ToolButton {
+                objectName: "helpButton"
+                icon.color: palette.buttonText
+                icon.source: "icons/help.svg"
+                text: qsTr("Help")
+                down: pressed || helpMenu.visible
+                onClicked: helpMenu.open()
+
+                Menu {
+                    id: helpMenu
+                    objectName: "helpMenu"
+                    y: parent.height
+                    x: parent.width - width
+                    popupType: Popup.Item
+
+                    MenuItem {
+                        objectName: "manualItem"
+                        text: qsTr("User Manual")
+                        onTriggered: about.open(about.manual)
+                    }
+
+                    MenuItem {
+                        objectName: "thirdPartyItem"
+                        text: qsTr("Third-Party Licenses")
+                        onTriggered: thirdPartyDialog.open()
+                    }
+
+                    MenuSeparator {}
+
+                    MenuItem {
+                        objectName: "aboutItem"
+                        text: qsTr("About FNBL")
+                        onTriggered: aboutDialog.open()
+                    }
+                }
+            }
         }
     }
 
@@ -153,6 +190,14 @@ Page {
 
     TargetsDialog {
         id: targetsDialog
+    }
+
+    AboutDialog {
+        id: aboutDialog
+    }
+
+    ThirdPartyDialog {
+        id: thirdPartyDialog
     }
 
     Dialog {

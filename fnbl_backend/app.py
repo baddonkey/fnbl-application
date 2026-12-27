@@ -10,6 +10,7 @@ from PySide6.QtQuick import QQuickView
 from PySide6.QtQuickControls2 import QQuickStyle
 
 from fnbl_backend import __version__
+from fnbl_backend.about import About
 from fnbl_backend.backend import Backend
 from fnbl_backend.content import extract_content
 from fnbl_backend.file_table import FileTableModel
@@ -95,6 +96,7 @@ def run_gui(settings: Settings) -> int:
     table = FileTableModel(settings.mode)
     targets = TargetModel(settings, StructureCache(STRUCTURES_DIR))
     backend = Backend(tree, table, targets, settings)
+    about = About()
 
     view = QQuickView()
     view.setTitle(TITLE)
@@ -106,6 +108,7 @@ def run_gui(settings: Settings) -> int:
     context.setContextProperty("targetModel", targets)
     context.setContextProperty("settings", settings)
     context.setContextProperty("backend", backend)
+    context.setContextProperty("about", about)
     view.loadFromModule("FnblApp", "Main")
 
     if view.status() != QQuickView.Status.Ready:

@@ -50,7 +50,7 @@ Your documents are sent to the Ollama address in the settings, and nowhere else.
 | 4 | **Targets** | The main folders of your filing structure. Only in *Locations* |
 | 5 | **Suggest / Move Selected** | Work on all selected rows. In *Names* it is *Rename Selected* |
 | 6 | **Undo** | Takes back the last step |
-| 7 | **Settings** | |
+| 7 | **Settings** and **Help** | *Help* opens this manual in the browser, and shows the version and the licenses |
 | 8 | **Folder tree** | Click a name to show its content, click the arrow to open or close it |
 | 9 | **Filename** | Folders first, then files. Double-click opens the file or folder |
 | 10 | **Hint** | Tells the LLM something it cannot know, see [Hints](#5-hints) |

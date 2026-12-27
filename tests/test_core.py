@@ -4,8 +4,8 @@ import stat
 from pathlib import Path
 from types import SimpleNamespace
 
-import pymupdf
 import pytest
+from PySide6.QtGui import QColor, QImage
 
 from fnbl_backend import mover
 from fnbl_backend.content import Content, extract_content
@@ -13,6 +13,7 @@ from fnbl_backend.locator import NO_MATCH, Cancelled, Locator, build_prompt
 from fnbl_backend.mover import move_file, undo_move
 from fnbl_backend.prompts import DEFAULT_LOCATION_PROMPT as DEFAULT_PROMPT
 from fnbl_backend.structure import Target, scan_target, visible_folders
+from tests.pdf import write_pdf
 
 
 class FakeClient:
@@ -149,12 +150,44 @@ def test_undo_does_not_overwrite(tmp_path):
 
 def test_pdf_content(tmp_path):
     path = tmp_path / "x.pdf"
-    with pymupdf.open() as document:
-        document.new_page().insert_text((72, 72), "Invoice 42")
-        document.save(path)
+    write_pdf(path, "Invoice 42")
     content = extract_content(path)
     assert content.text == "Invoice 42"
-    assert content.image.startswith(b"\x89PNG")
+    image = QImage.fromData(content.image)
+    assert (image.width(), image.height()) == (848, 1200)
+    assert image.pixelColor(5, 5) == QColor("white")
+    dark = [x for x in range(848) for y in range(160, 210) if image.pixelColor(x, y).lightness() < 50]
+    assert 90 < min(dark) < max(dark) < 400  # the text is where it belongs
+    path.unlink()  # not kept open
+
+
+def test_password_protected_pdf():
+    with pytest.raises(ValueError, match="password"):
+        extract_content(Path(__file__).parent / "files" / "locked.pdf")
+
+
+@pytest.mark.parametrize("suffix", [".png", ".jpg"])
+def test_images_are_scaled_down_but_never_up(tmp_path, suffix):
+    for size, expected in ((2400, 1200), (600, 600)):
+        path = tmp_path / f"{size}{suffix}"
+        image = QImage(size, size // 2, QImage.Format.Format_ARGB32)
+        image.fill(QColor("red") if suffix == ".jpg" else QColor(0, 0, 0, 0))
+        assert image.save(str(path))
+        result = QImage.fromData(extract_content(path).image)
+        assert (result.width(), result.height()) == (expected, expected // 2)
+        color = result.pixelColor(50, 50)
+        if suffix == ".jpg":
+            assert color.red() > 240 and color.blue() < 15
+        else:
+            assert color == QColor("white")  # transparent
+        path.unlink()
+
+
+def test_damaged_image(tmp_path):
+    path = tmp_path / "x.png"
+    path.write_bytes(b"nope")
+    with pytest.raises(ValueError, match="damaged"):
+        extract_content(path)
 
 
 def test_damaged_pdf_has_a_readable_error(tmp_path):

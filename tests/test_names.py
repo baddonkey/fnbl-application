@@ -2,7 +2,6 @@ import json
 import os
 from types import SimpleNamespace
 
-import pymupdf
 import pytest
 
 from fnbl_backend.content import Content, _date, extract_content
@@ -10,6 +9,7 @@ from fnbl_backend.mover import rename_file, undo_rename
 from fnbl_backend.namer import MAX_LENGTH, Namer, build_name_prompt, clean_filename
 from fnbl_backend.prompts import DEFAULT, DEFAULT_NAME_PROMPT, LOCATIONS, NAMES
 from fnbl_backend.settings import Settings
+from tests.pdf import write_pdf
 
 
 @pytest.fixture
@@ -91,10 +91,7 @@ def test_dates(tmp_path):
     assert _date("2024-01-31T12:00:00Z") == "20240131"
     assert _date("nonsense 12") == ""
     path = tmp_path / "x.pdf"
-    with pymupdf.open() as document:
-        document.new_page()
-        document.set_metadata({"creationDate": "D:20190203000000"})
-        document.save(path)
+    write_pdf(path, created="D:20190203000000")
     assert extract_content(path).created == "20190203"
 
 

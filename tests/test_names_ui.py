@@ -1,9 +1,13 @@
 """Clicks through the switch between names and locations, and the template settings."""
 
-from PySide6.QtCore import QObject, QPoint, QPointF, Qt
+from pathlib import Path
+
+from PySide6.QtCore import QObject, QPoint, QPointF, Qt, QUrl
 from PySide6.QtQuick import QQuickItem
 from PySide6.QtTest import QTest
 
+from fnbl_backend import __version__
+from fnbl_backend.about import WEBSITE
 from fnbl_backend.locator import Suggestion
 from fnbl_backend.structure import Folder
 from tests.test_tree_ui import find_items, ui  # noqa: F401
@@ -55,6 +59,33 @@ def test_switch_type_a_name_and_switch_back(ui, tmp_path):  # noqa: F811
     assert [i.property("text") for i in visible(ui, "openName")] == ["Open new name: my-alpha.txt"]
     assert ui.table.item_at(1).location == "T" and selection.hasSelection()
     assert ui.settings.mode == "locations"
+
+
+def test_help_menu(ui, monkeypatch):  # noqa: F811
+    ui.view.resize(1500, 700)  # the font of the tests is wide
+    QTest.qWait(200)
+    opened = []
+    monkeypatch.setattr("fnbl_backend.about.QDesktopServices.openUrl", lambda url: opened.append(url.toString()))
+
+    def choose(item):
+        click(ui, visible(ui, "helpButton")[0])
+        click(ui, visible(ui, item)[0])
+
+    choose("manualItem")
+    assert opened == [f"{WEBSITE}/blob/v{__version__}/docs/UserManual.md"]
+
+    root = ui.view.rootObject()
+    for item, name in (("thirdPartyItem", "thirdPartyDialog"), ("aboutItem", "aboutDialog")):
+        choose(item)
+        dialog = root.findChild(QObject, name)
+        assert dialog.property("opened")
+        if name == "thirdPartyDialog":
+            assert "Lucide" in visible(ui, "thirdPartyText")[0].property("text")
+        dialog.metaObject().invokeMethod(dialog, "close")
+        QTest.qWait(300)
+
+    ui.about.openLicenses()
+    assert opened[1].startswith("file:") and Path(QUrl(opened[1]).toLocalFile(), "LGPL-3.0.txt").exists()
 
 
 def test_add_a_name_template_in_the_settings(ui):  # noqa: F811

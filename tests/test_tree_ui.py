@@ -7,6 +7,7 @@ from PySide6.QtCore import QPoint, QPointF, Qt
 from PySide6.QtQuick import QQuickItem, QQuickView
 from PySide6.QtTest import QTest
 
+from fnbl_backend.about import About
 from fnbl_backend.backend import Backend
 from fnbl_backend.file_table import FileTableModel
 from fnbl_backend.locator import Suggestion
@@ -27,6 +28,7 @@ class Ui:
         self.targets = TargetModel(settings, StructureCache(tmp_path / "structures"))
         self.backend = Backend(self.tree, self.table, self.targets, settings)
         self.settings = settings
+        self.about = About()
         self.view = QQuickView()
         self.view.setResizeMode(QQuickView.ResizeMode.SizeRootObjectToView)
         self.view.engine().addImportPath(str(Path(__file__).parent.parent))
@@ -37,6 +39,7 @@ class Ui:
             "targetModel": self.targets,
             "settings": settings,
             "backend": self.backend,
+            "about": self.about,
         }.items():
             context.setContextProperty(name, value)
         self.view.loadFromModule("FnblApp", "Main")

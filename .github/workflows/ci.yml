@@ -57,7 +57,7 @@ jobs:
           python -m pip install dist/*.whl
           cd "$RUNNER_TEMP"
           fnbl-application --version
-          python -c "import FnblApp, pathlib; p = pathlib.Path(FnblApp.__file__).parent; assert (p / 'Main.qml').exists() and any(p.glob('icons/*.svg')), p"
+          python -c "import FnblApp, pathlib; p = pathlib.Path(FnblApp.__file__).parent; assert (p / 'Main.qml').exists() and any(p.glob('icons/*.svg')) and (p / 'legal/ThirdParty.md').exists(), p"
       - uses: actions/upload-artifact@v7
         with:
           name: package

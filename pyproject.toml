@@ -7,13 +7,13 @@ name = "fnbl-application"
 dynamic = ["version"]
 description = "Files Need Better Locations (FNBL)."
 license = "MIT"
-license-files = ["LICENSE"]
+license-files = ["LICENSE", "FnblApp/legal/*"]
 requires-python = ">=3.12"
 dependencies = [
-    "PySide6>=6.12.0",
+    "PySide6_Essentials>=6.12.0",
     "tika==3.3.2",
     "ollama==0.6.3",
-    "PyMuPDF==1.27.2.2",
+    "pypdfium2==5.16.1",
 ]
 
 [project.optional-dependencies]
@@ -29,7 +29,7 @@ packages = ["FnblApp", "fnbl_backend"]
 version = { attr = "fnbl_backend.__version__" }
 
 [tool.setuptools.package-data]
-FnblApp = ["*.qml", "qmldir", "icons/*.svg", "app-icons/*"]
+FnblApp = ["*.qml", "qmldir", "icons/*.svg", "app-icons/*", "legal/*"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
@@ -38,11 +38,14 @@ pythonpath = ["."]
 [tool.pyside6-project]
 files = [
     "main.py",
+    "FnblApp/AboutDialog.qml",
     "FnblApp/Main.qml",
     "FnblApp/SettingsDialog.qml",
     "FnblApp/TargetsDialog.qml",
     "FnblApp/TemplateEditor.qml",
+    "FnblApp/ThirdPartyDialog.qml",
     "FnblApp/qmldir",
+    "fnbl_backend/about.py",
     "fnbl_backend/app.py",
     "fnbl_backend/backend.py",
     "fnbl_backend/content.py",
@@ -71,4 +74,4 @@ input_file = "main.py"
 exec_directory = "dist"
 icon = "FnblApp/app-icons/AppIcon.ico"
 mode = "standalone"
-extra_args = "--include-package-data=pymupdf --windows-console-mode=disable"
+extra_args = "--include-package-data=pypdfium2_raw --windows-console-mode=disable"

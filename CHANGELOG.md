@@ -6,7 +6,12 @@ All notable changes of FNBL. The versions follow [semantic versioning](https://s
 ## [Unreleased]
 
 - The manual explains how moves are checked by SHA-256.
-- PyMuPDF has a fixed version, so GitHub can report known vulnerabilities of it.
+- *Help* menu with the user manual, the third-party licenses and information about FNBL.
+- Third-party software and its licenses are documented.
+- PDF files are read by PDFium instead of PyMuPDF, whose license (AGPL) does not fit the one of FNBL. Values typed into
+  PDF forms now reach the LLM only by the picture of the page.
+- Photos are turned upright before the LLM gets them.
+- Much smaller installation: only the needed part of Qt.
 
 ## [0.1.1] - 2026-12-27
 

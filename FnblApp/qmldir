@@ -1,5 +1,7 @@
 module FnblApp
+AboutDialog 254.0 AboutDialog.qml
 Main 254.0 Main.qml
 SettingsDialog 254.0 SettingsDialog.qml
 TargetsDialog 254.0 TargetsDialog.qml
 TemplateEditor 254.0 TemplateEditor.qml
+ThirdPartyDialog 254.0 ThirdPartyDialog.qml

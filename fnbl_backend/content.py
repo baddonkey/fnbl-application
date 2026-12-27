@@ -6,7 +6,10 @@ import re
 from dataclasses import dataclass
 from pathlib import Path
 
-import pymupdf
+import pypdfium2 as pdfium
+from PySide6.QtCore import QBuffer, Qt
+from PySide6.QtGui import QImage, QImageReader, QPainter
+from pypdfium2.raw import FPDF_ERR_PASSWORD
 
 from fnbl_backend.tika_server import tika_server
 
@@ -33,8 +36,11 @@ def extract_content(path: Path) -> Content:
 
     suffix = path.suffix.lower()
 
-    if suffix == ".pdf" or suffix in IMAGE_SUFFIXES:
-        return _render(path)
+    if suffix == ".pdf":
+        return _pdf_content(path)
+
+    if suffix in IMAGE_SUFFIXES:
+        return Content(image=_scaled_image(path), created=_exif_date(path))
 
     if suffix in PLAIN_SUFFIXES:
         with path.open("rb") as file:
@@ -68,30 +74,60 @@ def _folder_text(folder: Path) -> str:
     return f"{intro} The names of {more}its files:\n{picked}"[: MAX_TEXT + 500]
 
 
-def _render(path: Path) -> Content:
+def _pdf_content(path: Path) -> Content:
     """First page as an image, plus the text layer when there is one."""
     try:
-        document = pymupdf.open(path)
-    except pymupdf.FileDataError as error:
+        document = pdfium.PdfDocument(path)
+    except pdfium.PdfiumError as error:
+        if error.err_code == FPDF_ERR_PASSWORD:
+            raise ValueError("The PDF is password protected") from error
         raise ValueError("The file is empty or damaged") from error
 
-    with document:
-        if document.needs_pass:
-            raise ValueError("The PDF is password protected")
+    try:
         if len(document) == 0:
             raise ValueError("The document contains no pages")
-
+        document.init_forms()  # to see what was filled in
         page = document[0]
-        zoom = MAX_IMAGE_SIDE / max(page.rect.width, page.rect.height)
-        if path.suffix.lower() in IMAGE_SUFFIXES:
-            zoom = min(zoom, 1)  # never enlarge images
+        bitmap = page.render(scale=MAX_IMAGE_SIDE / max(page.get_size()), rev_byteorder=True, prefer_bgrx=True)
+        image = QImage(bitmap.buffer, bitmap.width, bitmap.height, bitmap.stride, QImage.Format.Format_RGBX8888)
+        # PDFium marks hyphens at the end of a line this way
+        text = re.sub("[\ufffe\x02]\\s*", "", page.get_textpage().get_text_range())
+        created = _date(document.get_metadata_value("CreationDate") or "")
+        return Content(_clean(text), _png(image), created)
+    except pdfium.PdfiumError as error:
+        raise ValueError("The file is empty or damaged") from error
+    finally:
+        document.close()  # an open file cannot be moved
 
-        pixmap = page.get_pixmap(matrix=pymupdf.Matrix(zoom, zoom), alpha=False)
-        if path.suffix.lower() in IMAGE_SUFFIXES:
-            created = _exif_date(path)
-        else:
-            created = _date((document.metadata or {}).get("creationDate") or "")
-        return Content(_clean(page.get_text()), pixmap.tobytes("png"), created)
+
+def _scaled_image(path: Path) -> bytes:
+    QImageReader.setAllocationLimit(1024)  # MB, for large scans
+    reader = QImageReader(str(path))
+    reader.setDecideFormatFromContent(True)
+    reader.setAutoTransform(True)  # photos taken upright
+    size = reader.size()
+    if max(size.width(), size.height()) > MAX_IMAGE_SIDE:  # never enlarge images
+        size.scale(MAX_IMAGE_SIDE, MAX_IMAGE_SIDE, Qt.AspectRatioMode.KeepAspectRatio)
+        reader.setScaledSize(size)
+    image = reader.read()
+    if image.isNull():
+        raise ValueError("The file is empty or damaged")
+
+    if image.hasAlphaChannel():
+        opaque = QImage(image.size(), QImage.Format.Format_RGB32)
+        opaque.fill(Qt.GlobalColor.white)
+        painter = QPainter(opaque)
+        painter.drawImage(0, 0, image)
+        painter.end()
+        image = opaque
+    return _png(image)
+
+
+def _png(image: QImage) -> bytes:
+    buffer = QBuffer()
+    buffer.open(QBuffer.OpenModeFlag.WriteOnly)
+    image.save(buffer, "PNG")
+    return bytes(buffer.data())
 
 
 def _tika_content(path: Path) -> Content:

@@ -177,8 +177,14 @@ The version is shown in the window title and by `fnbl-application --version`. To
 
 ## License
 
-FNBL is under the [MIT License](LICENSE). The libraries it uses have their own licenses. PyMuPDF is under the AGPL or a
-commercial license, which matters if you distribute FNBL together with it, like the result of *Deploy*.
+FNBL is under the [MIT License](LICENSE). The software of others it uses, with all licenses, is listed in
+[Third-party software](FnblApp/legal/ThirdParty.md), also available in the application at *Help*.
+
+The package contains none of the libraries. The result of *Deploy* does, so distribute it together with the folder
+`FnblApp/legal`, and keep Qt as separate files (`mode = "standalone"`), as the LGPL requires that users can replace it.
+
+After changing a dependency, update `ThirdParty.md` and run `python tools/collect_licenses.py`. The tests fail if a library
+is missing there, or if its license requires the GPL.
 
 ## Resources
 * Icons: https://lucide.dev/icons
