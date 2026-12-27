@@ -5,6 +5,8 @@ All notable changes of FNBL. The versions follow [semantic versioning](https://s
 
 ## [Unreleased]
 
+## [0.1.2] - 2026-12-27
+
 - The manual explains how moves are checked by SHA-256.
 - *Help* menu with the user manual, the third-party licenses and information about FNBL.
 - Third-party software and its licenses are documented.
