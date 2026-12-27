@@ -1,4 +1,6 @@
 # FNBL - Files Need Better Locations
+[![CI](https://github.com/baddonkey/fnbl-application/actions/workflows/ci.yml/badge.svg)](https://github.com/baddonkey/fnbl-application/actions/workflows/ci.yml)
+
 File your documents into the right folder with the help of a LLM, and give them better names first if needed.
 
 > [!WARNING]
@@ -144,6 +146,8 @@ pip install -e .[dev]
 pytest
 ```
 
+GitHub runs the tests on Windows and Linux for every push to `main` and every pull request. They need neither Ollama nor Java.
+
 ## Deploy
 
 ```shell
@@ -168,6 +172,13 @@ The version is shown in the window title and by `fnbl-application --version`. To
 1. Change `__version__` in `fnbl_backend/__init__.py`. This is the only place in the code.
 2. In `CHANGELOG.md`, move the entries of *Unreleased* below a heading with the new version and the date.
 3. Run the tests, commit, and tag the commit: `git tag -a v0.2.0 -m "FNBL 0.2.0"`.
+4. Push both: `git push --follow-tags`. GitHub runs the tests, and then creates the release with the package and the entries
+   of the changelog. It fails if the tag and `__version__` differ.
+
+## License
+
+FNBL is under the [MIT License](LICENSE). The libraries it uses have their own licenses. PyMuPDF is under the AGPL or a
+commercial license, which matters if you distribute FNBL together with it, like the result of *Deploy*.
 
 ## Resources
 * Icons: https://lucide.dev/icons

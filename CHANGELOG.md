@@ -5,6 +5,9 @@ All notable changes of FNBL. The versions follow [semantic versioning](https://s
 
 ## [Unreleased]
 
+- MIT License.
+- Tests on GitHub for every change, and releases for version tags.
+
 ## [0.1.0] - 2026-12-27
 
 The first version.

@@ -1,0 +1,39 @@
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+jobs:
+  ci:
+    uses: ./.github/workflows/ci.yml
+
+  release:
+    needs: ci
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write # to create the release
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: package
+          path: dist
+      - name: Create the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          version="${TAG#v}"
+          if ! ls dist/fnbl_application-"$version"-*.whl; then
+            echo "::error::The tag $TAG does not match the version in fnbl_backend/__init__.py"
+            exit 1
+          fi
+          awk -v heading="## [$version]" '/^## /{found = index($0, heading) == 1; next} found' CHANGELOG.md > notes.md
+          options=()
+          case "$version" in 0.*|*-*) options+=(--prerelease) ;; esac
+          gh release create "$TAG" dist/*.whl --verify-tag --title "FNBL $version" --notes-file notes.md "${options[@]}"
