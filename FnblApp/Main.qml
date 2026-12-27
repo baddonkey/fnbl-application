@@ -321,6 +321,7 @@ Page {
             color: palette.base
 
             ColumnLayout {
+                id: tableLayout
                 anchors.fill: parent
                 anchors.margins: 12
                 spacing: 0
@@ -337,6 +338,9 @@ Page {
 
                     property int selectionAnchorRow: -1
                     readonly property int actionsWidth: 270
+                    // The rows a hint is being dragged over
+                    property int fillFrom: -1
+                    property int fillTo: -1
 
                     Layout.fillWidth: true
                     Layout.fillHeight: true
@@ -498,6 +502,38 @@ Page {
                             visible: cell.column === 1 && !(page.naming && cell.isFolder)
                             anchors.fill: parent
                             anchors.margins: 8
+                            readonly property bool filling: tableView.fillFrom >= 0
+                                && cell.row >= Math.min(tableView.fillFrom, tableView.fillTo)
+                                && cell.row <= Math.max(tableView.fillFrom, tableView.fillTo)
+
+                            Rectangle {
+                                anchors.fill: parent
+                                visible: hintField.filling
+                                color: Qt.alpha(palette.highlight, 0.25)
+                                border.color: palette.highlight
+                                border.width: 2
+                            }
+
+                            // Only the look, FillArea does the work
+                            Rectangle {
+                                objectName: "fillHandle"
+                                visible: cell.hint !== ""
+                                x: parent.width - 6
+                                y: parent.height - 6
+                                width: 10
+                                height: 10
+                                color: palette.highlight
+                                border.color: palette.base
+
+                                HoverHandler {
+                                    id: handleHover
+                                    margin: 5
+                                    cursorShape: Qt.SizeVerCursor
+                                }
+                                ToolTip.visible: handleHover.hovered && tableView.fillFrom < 0
+                                ToolTip.text: qsTr("Drag up or down to copy the hint to other rows")
+                            }
+
                             placeholderText: page.naming ? qsTr("optional, e.g. use the invoice number") : qsTr("optional, e.g. client Acme")
                             selectByMouse: true
                             maximumLength: 300
@@ -693,6 +729,68 @@ Page {
                         }
                     }
                 }
+            }
+
+            FillArea {
+                table: tableView
+                x: tableLayout.x + tableView.x
+                y: tableLayout.y + tableView.y
+                width: tableView.width
+                height: tableView.height
+            }
+        }
+    }
+
+    // Drags a hint over other rows. It lies above the table, as a row which is
+    // scrolled out of sight would take the running drag with it.
+    component FillArea: MouseArea {
+        id: fillArea
+        required property TableView table
+
+        preventStealing: true
+
+        function cellAt(x, y) {
+            return table.cellAtPosition(mapToItem(table.contentItem, x, y), true)
+        }
+
+        function update() {
+            const y = Math.max(0, Math.min(height - 1, mouseY))
+            const row = cellAt(5, y).y
+            table.fillTo = row >= 0 ? row : table.rows - 1 // below the last row
+        }
+
+        onPressed: mouse => {
+            // the handle reaches over the corner of its field, but not over its cell
+            const cell = cellAt(mouse.x, mouse.y)
+            const item = cell.x === 1 ? table.itemAtCell(cell) : null
+            const p = item ? mapToItem(item, mouse.x, mouse.y) : null
+            if (!item || item.hint === "" || (page.naming && item.isFolder)
+                    || p.x < item.width - 20 || p.y < item.height - 20) {
+                mouse.accepted = false // for the table below
+                return
+            }
+            table.fillTo = cell.y
+            table.fillFrom = cell.y
+        }
+        onPositionChanged: if (table.fillFrom >= 0) update()
+        onReleased: {
+            if (table.fillFrom >= 0 && table.fillTo !== table.fillFrom)
+                tableModel.fillHint(table.fillFrom, table.fillTo)
+            table.fillFrom = -1
+        }
+        onCanceled: table.fillFrom = -1
+
+        Timer {
+            readonly property int direction: fillArea.mouseY < 15 ? -1
+                : fillArea.mouseY > fillArea.height - 15 ? 1 : 0
+            interval: 30
+            repeat: true
+            running: fillArea.table.fillFrom >= 0 && direction !== 0
+            onTriggered: {
+                const end = Math.max(0, fillArea.table.contentHeight - fillArea.table.height)
+                fillArea.table.contentY = Math.max(0, Math.min(end,
+                    fillArea.table.contentY + direction * 14))
+                fillArea.update()
             }
         }
     }

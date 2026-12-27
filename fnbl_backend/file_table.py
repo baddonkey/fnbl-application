@@ -197,6 +197,17 @@ class FileTableModel(QAbstractTableModel):
                 item.hint = hint
             self._row_changed(row)
 
+    @Slot(int, int)
+    def fillHint(self, source: int, last: int):
+        """Copy the hint of a row to all rows up or down to `last`."""
+        item = self.item_at(source)
+        if item is None:
+            return
+        for row in range(min(source, last), max(source, last) + 1):
+            other = self.item_at(row)
+            if other and not (self._mode == NAMES and other.is_folder):
+                self.setHint(row, self._hint(item))
+
     @Slot(int, str)
     def setNewName(self, row: int, name: str):
         """Typed by the user"""

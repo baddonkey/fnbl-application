@@ -20,6 +20,9 @@ Two separate use cases for the same folder, switched in the toolbar. The folder 
 
 **Templates**: each mode has its own prompt templates. Choose the active one in the toolbar, edit them in the settings.
 
+A **hint** gives the LLM a direction for a single row. To use it for several rows, drag the small square at its corner up
+or down. Hints already there are replaced.
+
 ## How Names works
 
 1. **Open Folder**: browse the folder with the files to be renamed. Folders are listed for browsing only, they are not

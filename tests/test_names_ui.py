@@ -110,3 +110,66 @@ def test_change_the_levels_of_a_target(ui, tmp_path):  # noqa: F811
     ui.targets.setLevels(0, 3)
     QTest.qWait(100)
     assert box.property("displayText") == "3"
+
+
+def drag_hint(ui, row, target_y):
+    """Drag the handle of the hint in `row` to a height within the table."""
+    table = ui.view.rootObject().findChild(QQuickItem, "tableView")
+    handle = min(
+        visible(ui, "fillHandle"),
+        key=lambda h: abs(h.mapToItem(table, QPointF()).y() + table.property("contentY") - row * 52 - 40),
+    )
+    start = handle.mapToScene(QPointF(5, 5)).toPoint()
+    end = QPoint(start.x() - 15, int(table.mapToScene(QPointF(0, target_y)).y()))
+    QTest.mousePress(ui.view, Qt.LeftButton, Qt.NoModifier, start)
+    for step in range(1, 6):
+        QTest.mouseMove(ui.view, start + (end - start) * (step / 5))
+        QTest.qWait(30)
+    return table, end
+
+
+def release(ui, position):
+    QTest.mouseRelease(ui.view, Qt.LeftButton, Qt.NoModifier, position)
+    QTest.qWait(100)
+
+
+def hints(ui):
+    return [ui.table.data(ui.table.index(row, 1)) for row in range(ui.table.rowCount())]
+
+
+def test_drag_a_hint_down_and_up(ui, tmp_path):  # noqa: F811
+    for number in range(5):
+        (tmp_path / "source" / "alpha" / f"f{number}.txt").touch()
+    ui.click(1, 100)  # inner (folder), alpha.txt, f0 ... f4
+    ui.table.setHint(3, "acme")
+    QTest.qWait(100)
+
+    _, end = drag_hint(ui, 3, 5 * 52 + 20)
+    assert hints(ui) == ["", "", "", "acme", "", "", ""]  # not before the release
+    release(ui, end)
+    assert hints(ui) == ["", "", "", "acme", "acme", "acme", ""]
+
+    release(ui, drag_hint(ui, 3, 10)[1])
+    assert hints(ui) == ["acme"] * 6 + [""]
+
+    # names have their own hints, and folders none
+    ui.backend.setMode("names")
+    ui.table.setHint(2, "number")
+    QTest.qWait(100)
+    release(ui, drag_hint(ui, 2, 10)[1])
+    assert hints(ui) == ["", "number", "number", "", "", "", ""]
+
+
+def test_dragging_a_hint_scrolls_long_lists(ui, tmp_path):  # noqa: F811
+    for number in range(40):
+        (tmp_path / "source" / "beta" / f"f{number:02}.txt").touch()
+    ui.click(2, 100)
+    ui.table.setHint(1, "acme")
+    QTest.qWait(100)
+    table, end = drag_hint(ui, 1, ui.view.rootObject().findChild(QQuickItem, "tableView").height() - 3)
+    for _ in range(100):
+        QTest.qWait(50)
+        if table.property("fillTo") == 40:
+            break
+    release(ui, end)
+    assert hints(ui) == [""] + ["acme"] * 40
