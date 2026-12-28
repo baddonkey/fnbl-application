@@ -37,7 +37,9 @@ The headers of the table contain **filters**, in both modes: type a part of the 
 tick the types to show in *Type*. Hidden files are never selected.
 
 **Right-click** a row to open its location in the file manager, or to move files to the recycle bin. The refresh button
-(*F5*) reads the folders and files again, and keeps the selection, hints and suggestions.
+(*F5*, on macOS *Cmd+R*) reads the folders and files again, and keeps the selection, hints and suggestions.
+
+On macOS, use *Cmd* instead of *Ctrl*. The recycle bin is the Trash.
 
 A **hint** gives the LLM a direction for a single row. Press Enter in it to get the suggestion. To use it for several rows, drag the small square at its corner up
 or down. Hints already there are replaced.
@@ -92,8 +94,12 @@ Templates can use these placeholders: `{text}`, `{filename}`, `{creation_date}`,
 files in the folder and its subfolders, not their content. Double-click a folder to open it. A folder is never merged
 into an existing one with the same name, it becomes `name (1)`. Folders containing links are not moved.
 
+On macOS, **bundles** like `Demo.app` or `Letter.pages` are moved as a whole like folders, but never offered as a
+location. Double-click opens them with their application.
+
 Moving is safe: the file is copied, the SHA-256 of the copy is compared with the source, and only then the source
-is removed. If anything fails, the source stays where it is. *Undo* works the same way.
+is removed. If anything fails, the source stays where it is. *Undo* works the same way. On macOS, the tags and comments of
+the Finder and the creation date are kept as well. Files locked in the Finder are not moved.
 
 The LLM can only answer with folders which exist, or with "no suitable folder".
 
@@ -144,7 +150,7 @@ computer (`127.0.0.1`, a free port), and stopped with the application. It is not
 
 ## Setup
 
-Requires Python 3.12+ and [Ollama](https://ollama.com) with a vision model:
+FNBL runs on Windows, Linux and macOS. It requires Python 3.12+ and [Ollama](https://ollama.com) with a vision model:
 
 ```shell
 ollama pull qwen3-vl:4b-instruct-q8_0
@@ -179,7 +185,7 @@ pip install -e .[dev]
 pytest
 ```
 
-GitHub runs the tests on Windows and Linux for every push to `main` and every pull request. They need neither Ollama nor Java.
+GitHub runs the tests on Windows, Linux and macOS for every push to `main` and every pull request. They need neither Ollama nor Java.
 
 ## Deploy
 

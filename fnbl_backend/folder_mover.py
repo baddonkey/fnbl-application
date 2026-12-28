@@ -9,6 +9,7 @@ import uuid
 from pathlib import Path
 from typing import Callable
 
+from fnbl_backend.macos import copy_attributes, refuse_locked
 from fnbl_backend.mover import VerificationError, copy_verified, keep_times, patiently
 
 logger = logging.getLogger(__name__)
@@ -76,6 +77,7 @@ def _snapshot(root: Path) -> dict[str, tuple[int, int] | None]:
     """All entries below: size and time of files, None for folders."""
     entries: dict[str, tuple[int, int] | None] = {}
     pending = [root]
+    refuse_locked(root.stat(), root)
     while pending:
         folder = pending.pop()
         with os.scandir(folder) as found:
@@ -84,11 +86,12 @@ def _snapshot(root: Path) -> dict[str, tuple[int, int] | None]:
                 name = path.relative_to(root).as_posix()
                 if entry.is_symlink() or entry.is_junction():
                     raise OSError(f"Folders containing links cannot be moved: {name}")
+                info = path.stat()
+                refuse_locked(info, path)
                 if entry.is_dir():
                     entries[name] = None
                     pending.append(path)
                 else:
-                    info = path.stat()
                     entries[name] = (info.st_size, info.st_mtime_ns)
     return entries
 
@@ -104,6 +107,7 @@ def _copy(source: Path, part: Path, entries: dict, tick: Tick):
         copy_verified(source / name, part / name)
     # last, as writing into a folder changes its dates; children before their parents
     for name in [*reversed(folders), ""]:
+        copy_attributes(source / name, part / name)
         shutil.copystat(source / name, part / name)
         keep_times((source / name).stat(), part / name)
 

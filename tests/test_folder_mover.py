@@ -1,5 +1,6 @@
 import os
 import stat
+import sys
 from pathlib import Path
 
 import pytest
@@ -39,6 +40,8 @@ def test_move_and_undo(env):
     assert (moved / "sub").stat().st_mtime == times.st_mtime
     if os.name == "nt":
         assert (moved / "sub").stat().st_birthtime_ns == times.st_birthtime_ns
+    if sys.platform == "darwin":
+        assert (moved / "sub").stat().st_birthtime == pytest.approx(times.st_birthtime, abs=0.001)
     assert os.listdir(source.parent) == ["target"]
 
     undo_move_folder(source, moved)

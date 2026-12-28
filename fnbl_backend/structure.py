@@ -12,6 +12,8 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Callable
 
+from fnbl_backend.macos import is_bundle
+
 logger = logging.getLogger(__name__)
 
 
@@ -68,7 +70,7 @@ def scan_target(
 ) -> Folder:
     """Read the complete folder tree of a target.
 
-    Hidden folders, symlinks and junctions are skipped. An unreadable root raises
+    Hidden folders, symlinks, junctions and bundles of macOS are skipped. An unreadable root raises
     OSError; unreadable subfolders are logged and added to `unreadable`.
     """
     root = Folder(target.name, target.path)
@@ -87,6 +89,7 @@ def scan_target(
                         if not entry.name.startswith((".", "$"))
                         and entry.is_dir(follow_symlinks=False)
                         and not entry.is_junction()
+                        and not is_bundle(entry.path)
                     ),
                     key=str.lower,
                 )

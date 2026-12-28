@@ -5,6 +5,13 @@ All notable changes of FNBL. The versions follow [semantic versioning](https://s
 
 ## [Unreleased]
 
+- FNBL also supports macOS, and is tested there.
+- macOS: moving keeps the tags and comments of the Finder, resource forks and the creation date. They were lost before.
+- macOS: bundles like `Demo.app` or `Letter.pages` are not offered as locations anymore, and open with their application.
+  Refresh your targets once if they contain some.
+- macOS: files locked in the Finder are refused with a clear message, and leave no hidden copy behind.
+- The filter for filenames finds names with accents, no matter how they are stored.
+
 ## [0.2.0] - 2026-12-28
 
 - The folder limit per request is a setting now, with a default of 600 instead of 250.

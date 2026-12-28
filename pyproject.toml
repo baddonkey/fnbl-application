@@ -53,6 +53,7 @@ files = [
     "fnbl_backend/folder_mover.py",
     "fnbl_backend/llm.py",
     "fnbl_backend/locator.py",
+    "fnbl_backend/macos.py",
     "fnbl_backend/move_worker.py",
     "fnbl_backend/mover.py",
     "fnbl_backend/namer.py",

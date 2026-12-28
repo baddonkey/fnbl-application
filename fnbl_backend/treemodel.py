@@ -5,6 +5,8 @@ from pathlib import Path
 from PySide6.QtCore import QModelIndex, Qt
 from PySide6.QtGui import QStandardItem, QStandardItemModel
 
+from fnbl_backend.macos import is_bundle
+
 logger = logging.getLogger(__name__)
 
 
@@ -94,6 +96,7 @@ class TreeModel(QStandardItemModel):
                         for entry in entries
                         if not entry.name.startswith((".", "$"))
                         and entry.is_dir(follow_symlinks=False)
+                        and not is_bundle(entry.path)
                     ),
                     key=lambda directory: directory[0].lower(),
                 )

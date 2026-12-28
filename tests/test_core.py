@@ -1,6 +1,7 @@
 import json
 import os
 import stat
+import sys
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -364,6 +365,8 @@ def test_move_keeps_dates_and_read_only(move_env):
     assert not after.st_mode & stat.S_IWRITE
     if os.name == "nt":
         assert after.st_birthtime_ns == before.st_birthtime_ns
+    if sys.platform == "darwin":
+        assert after.st_birthtime == pytest.approx(before.st_birthtime, abs=0.001)
     moved.chmod(stat.S_IREAD | stat.S_IWRITE)
 
 

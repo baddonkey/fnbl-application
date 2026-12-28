@@ -9,6 +9,7 @@ from PySide6.QtGui import QDesktopServices
 
 from fnbl_backend.file_table import FileItem, FileTableModel
 from fnbl_backend.locator import Suggestion
+from fnbl_backend.macos import is_bundle
 from fnbl_backend.move_worker import MoveWorker, RenameWorker
 from fnbl_backend.namer import clean_filename
 from fnbl_backend.prompts import BOTH, LOCATIONS, NAMES
@@ -192,7 +193,7 @@ class Backend(QObject):
     @Slot(int)
     def openFile(self, row: int):
         item = self._table.item_at(row)
-        if item and item.is_folder:
+        if item and item.is_folder and not is_bundle(item.path):
             self._tree.load_children(self._tree.find(item.path.parent).index())
             node = self._tree.find(item.path)
             if node:

@@ -40,6 +40,10 @@ network. The [ReadMe](../ReadMe.md#setup) describes the installation of both.
 
 Your documents are sent to the Ollama address in the settings, and nowhere else.
 
+**On macOS**, use *Cmd* wherever this manual says *Ctrl*, and *Cmd+R* instead of *F5*. The recycle bin is the Trash. macOS may
+ask whether FNBL, or the terminal you started it from, may access folders like *Documents* or *Downloads*. Allow it, as
+FNBL cannot read or move the files there otherwise.
+
 ## 2. The window
 
 ![The window with numbers](manual/overview.png)
@@ -150,6 +154,9 @@ Yes. FNBL moves every file in three steps, also those in a folder:
 
 If anything goes wrong, the original stays where it is, and the row shows the reason. Existing files are never
 overwritten. *Undo* checks the files in the same way. The log contains the checksum of every file moved on its own.
+
+On macOS, the tags and comments of the Finder and the creation date move along, unless the other drive cannot store
+them. Apps and documents which are really folders, like `Letter.pages`, are moved as a whole.
 
 ## 5. Hints
 
@@ -271,6 +278,9 @@ If a file cannot be read this way, the LLM only gets its filename. A hint is esp
 | Names are too long, or have the wrong format | Change the template for names |
 | **Target "..." is not available** | Connect the drive or network, then try again |
 | **The folder is in use** | Close the files of this folder in other programs, then move it again |
+| **... is locked** (macOS) | Select it in the Finder, choose *File > Get Info*, and remove the tick at *Locked* |
+| macOS denies access to a folder | Allow it in *System Settings > Privacy & Security > Files and Folders*, then start FNBL again |
+| Apps are suggested as locations (macOS) | Refresh the target in *Targets*, it was read by an older version |
 | **The PDF is password protected** | FNBL cannot read it. Type the name or choose the location yourself |
 | A folder like `.fnbl-1a2b3c4d` is left over | A move was interrupted, for example by a power cut. **Look into it before you delete it, it may contain your original files** |
 
