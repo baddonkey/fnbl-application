@@ -1,3 +1,5 @@
+<p align="center"><img src="docs/logo.png" alt="FNBL logo: a donkey with a file-editing monocle" width="220"></p>
+
 # FNBL - Files Need Better Locations
 [![CI](https://github.com/baddonkey/fnbl-application/actions/workflows/ci.yml/badge.svg)](https://github.com/baddonkey/fnbl-application/actions/workflows/ci.yml)
 
@@ -12,6 +14,8 @@ New to FNBL? Read the [user manual](docs/UserManual.md).
 ![Suggest a better name](docs/names.png)
 
 ![Suggest a better location](docs/hero-shot.png)
+
+![Suggest both in one step](docs/both.png)
 
 ## Names and Locations
 
@@ -31,6 +35,9 @@ Two use cases for the same folder, switched in the toolbar. The folder and the s
 
 The headers of the table contain **filters**, in both modes: type a part of the name into *Filename* (*Ctrl+F*), and
 tick the types to show in *Type*. Hidden files are never selected.
+
+**Right-click** a row to open its location in the file manager, or to move files to the recycle bin. The refresh button
+(*F5*) reads the folders and files again, and keeps the selection, hints and suggestions.
 
 A **hint** gives the LLM a direction for a single row. Press Enter in it to get the suggestion. To use it for several rows, drag the small square at its corner up
 or down. Hints already there are replaced.
@@ -214,6 +221,60 @@ is missing there, or if its license requires the GPL.
 
 ## Resources
 * Icons: https://lucide.dev/icons
+* Sample files in `samples`: 39 images and 4 PDFs from [Wikimedia Commons](https://commons.wikimedia.org), all in the public domain
+  or under [CC0](https://creativecommons.org/publicdomain/zero/1.0/). 36 of the images are reduced in size, everything else is unchanged.
+  Thanks to their authors:
+
+<details>
+<summary>Sample files, authors and licenses</summary>
+
+| File | Author | License |
+|---|---|---|
+| [Computer (magazine) - Dec 1975 Byte advert.jpg](https://commons.wikimedia.org/wiki/File:Computer_%28magazine%29_-_Dec_1975_Byte_advert.jpg) | IEEE Computer Society | Public domain |
+| [First Computer Bug, 1947.jpg](https://commons.wikimedia.org/wiki/File:First_Computer_Bug,_1947.jpg) | Courtesy of the Naval Surface Warfare Center, Dahlgren, VA., 1988. | Public domain |
+| [Apollo Guidance Computer block diagram.png](https://commons.wikimedia.org/wiki/File:Apollo_Guidance_Computer_block_diagram.png) | NASA | Public domain |
+| [IBM 7030 Stretch computer photo at National Cryptologic Museum.agr.jpg](https://commons.wikimedia.org/wiki/File:IBM_7030_Stretch_computer_photo_at_National_Cryptologic_Museum.agr.jpg) | ArnoldReinhold | Public domain |
+| [Commodore-64-Computer-FL.jpg](https://commons.wikimedia.org/wiki/File:Commodore-64-Computer-FL.jpg) | Evan-Amos | Public domain |
+| [1997 computer 2.jpg](https://commons.wikimedia.org/wiki/File:1997_computer_2.jpg) | Samiknoov | CC0 |
+| [Computer motherboard 4.jpg](https://commons.wikimedia.org/wiki/File:Computer_motherboard_4.jpg) | Kurt Kaiser | CC0 |
+| [Computer motherboard 13.jpg](https://commons.wikimedia.org/wiki/File:Computer_motherboard_13.jpg) | Kurt Kaiser | CC0 |
+| [Computer motherboard 9.jpg](https://commons.wikimedia.org/wiki/File:Computer_motherboard_9.jpg) | Kurt Kaiser | CC0 |
+| [A computer at the Science Museum.jpg](https://commons.wikimedia.org/wiki/File:A_computer_at_the_Science_Museum.jpg) | Robert-brook | CC0 |
+| [Naval Digital Computer Newsletter UNIVAC Magnetic Computer.png](https://commons.wikimedia.org/wiki/File:Naval_Digital_Computer_Newsletter_UNIVAC_Magnetic_Computer.png) | US Air Force | Public domain |
+| [Human computers - Dryden.jpg](https://commons.wikimedia.org/wiki/File:Human_computers_-_Dryden.jpg) | NACA (NASA) | Public domain |
+| [A computer at the Science Museum (2020).jpg](https://commons.wikimedia.org/wiki/File:A_computer_at_the_Science_Museum_%282020%29.jpg) | Robert-brook | CC0 |
+| [Mattel-Aquarius-Computer-FL.png](https://commons.wikimedia.org/wiki/File:Mattel-Aquarius-Computer-FL.png) | OliverGalvin | CC0 |
+| [Vitamine-lab.JPG](https://commons.wikimedia.org/wiki/File:Vitamine-lab.JPG) | Rafael Ortega Díaz | Public domain |
+| [1997 computer.jpg](https://commons.wikimedia.org/wiki/File:1997_computer.jpg) | Samiknoov | CC0 |
+| [ComputerMouseCloseup3.jpg](https://commons.wikimedia.org/wiki/File:ComputerMouseCloseup3.jpg) | Raysonho @ Open Grid Scheduler / Grid Engine | CC0 |
+| [PIA00271 Venus (Computer Simulated Global View of the Northern Hemisphere).jpg](https://commons.wikimedia.org/wiki/File:PIA00271_Venus_%28Computer_Simulated_Global_View_of_the_Northern_Hemisphere%29.jpg) | NASA/JPL | Public domain |
+| [Ban Wiki -16 Juli 2025, Sala di computer @BNA, Oranjestad.jpg](https://commons.wikimedia.org/wiki/File:Ban_Wiki_-16_Juli_2025,_Sala_di_computer_@BNA,_Oranjestad.jpg) | Ginelly.Q | CC0 |
+| [Cat using computer.jpg](https://commons.wikimedia.org/wiki/File:Cat_using_computer.jpg) | Jeanne boleyn | Public domain |
+| [Computer collection.jpg](https://commons.wikimedia.org/wiki/File:Computer_collection.jpg) | Prolete | CC0 |
+| [Computer.jpg](https://commons.wikimedia.org/wiki/File:Computer.jpg) | Angelogwologeorge | CC0 |
+| [IBM 1800 computer at Exxon Research and Engineering Company laboratory 1971.jpg](https://commons.wikimedia.org/wiki/File:IBM_1800_computer_at_Exxon_Research_and_Engineering_Company_laboratory_1971.jpg) | Courtesy of Science History Institute, No Known Copyright | Public domain |
+| [Computer OS Structure.jpg](https://commons.wikimedia.org/wiki/File:Computer_OS_Structure.jpg) | Bondigoldwiki | CC0 |
+| [Commodore-64-Computer-BL.jpg](https://commons.wikimedia.org/wiki/File:Commodore-64-Computer-BL.jpg) | Evan-Amos | Public domain |
+| [ComputerCraft CraftOS 1.8.png](https://commons.wikimedia.org/wiki/File:ComputerCraft_CraftOS_1.8.png) | Ogidya | Public domain |
+| [Part of the Pilot ACE computer.jpg](https://commons.wikimedia.org/wiki/File:Part_of_the_Pilot_ACE_computer.jpg) | Robert-brook | CC0 |
+| [RECOMP II Brochure Jun59-pages-1.png](https://commons.wikimedia.org/wiki/File:RECOMP_II_Brochure_Jun59-pages-1.png) | Autonetics | Public domain |
+| [Computer programming class.jpg](https://commons.wikimedia.org/wiki/File:Computer_programming_class.jpg) | Wikideas1 | CC0 |
+| [Computer mouse with Kenyan pattern illustration.png](https://commons.wikimedia.org/wiki/File:Computer_mouse_with_Kenyan_pattern_illustration.png) | Francis Akuka for the Wikimedia Foundation. | CC0 |
+| [Audio-TRS-Mini-Plug.jpg](https://commons.wikimedia.org/wiki/File:Audio-TRS-Mini-Plug.jpg) | Evan-Amos | Public domain |
+| [Univac 1105 with Ferranti Tape Reader.jpg](https://commons.wikimedia.org/wiki/File:Univac_1105_with_Ferranti_Tape_Reader.jpg) | U.S. Census Bureau employees | Public domain |
+| [IBM 7950 HARVEST system at National Cryptologic Museum.agr.jpg](https://commons.wikimedia.org/wiki/File:IBM_7950_HARVEST_system_at_National_Cryptologic_Museum.agr.jpg) | ArnoldReinhold | Public domain |
+| [Black Computer keyboard.jpg](https://commons.wikimedia.org/wiki/File:Black_Computer_keyboard.jpg) | Samiknoov | CC0 |
+| [Computer hacked eighth day event proposal.jpg](https://commons.wikimedia.org/wiki/File:Computer_hacked_eighth_day_event_proposal.jpg) | Tamatak 'v chamatak ki | Public domain |
+| [Woman inspecting FOSDIC film.jpg](https://commons.wikimedia.org/wiki/File:Woman_inspecting_FOSDIC_film.jpg) | U.S. Census Bureau employees | Public domain |
+| [PC portable intérieur Carrier Alexis GB1 site web.jpg](https://commons.wikimedia.org/wiki/File:PC_portable_int%C3%A9rieur_Carrier_Alexis_GB1_site_web.jpg) | Alex0967 | CC0 |
+| [PIA00270 Venus (Computer Simulated Global View Centered at 90 Degrees East Longitude).jpg](https://commons.wikimedia.org/wiki/File:PIA00270_Venus_%28Computer_Simulated_Global_View_Centered_at_90_Degrees_East_Longitude%29.jpg) | NASA/JPL | Public domain |
+| [Cat on laptop yawning.jpg](https://commons.wikimedia.org/wiki/File:Cat_on_laptop_yawning.jpg) | acebrand | CC0 |
+| [PD-Australia template timelines -- non-government photos and computer programs.pdf](https://commons.wikimedia.org/wiki/File:PD-Australia_template_timelines_--_non-government_photos_and_computer_programs.pdf) | SCHolar44 | CC0 |
+| [A computer science version of Gödel's theorem (IA computersciencev00macl).pdf](https://commons.wikimedia.org/wiki/File:A_computer_science_version_of_G%C3%B6del%27s_theorem_%28IA_computersciencev00macl%29.pdf) | MacLennan, Bruce J. | Public domain |
+| [Computer security (IA computersecurity8002roba).pdf](https://commons.wikimedia.org/wiki/File:Computer_security_%28IA_computersecurity8002roba%29.pdf) | Roback, Edward A. | Public domain |
+| [Smith's butterfat computer .. (IA smithsbutterfatc02smit).pdf](https://commons.wikimedia.org/wiki/File:Smith%27s_butterfat_computer_.._%28IA_smithsbutterfatc02smit%29.pdf) | Smith, J. F. (J. Frank), 1866- | Public domain |
+
+</details>
 
 ## Models tested
 * qwen3-vl:4b-instruct-q8_0

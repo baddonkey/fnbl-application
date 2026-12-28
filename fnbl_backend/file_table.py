@@ -76,6 +76,7 @@ class FileTableModel(QAbstractTableModel):
 
     def __init__(self, mode: str = LOCATIONS, parent=None):
         super().__init__(parent)
+        self._folder: Path | None = None
         self._all: list[FileItem] = []
         self._items: list[FileItem] = []  # those passing the filters; the rows of the table
         self._words: list[str] = []
@@ -131,13 +132,41 @@ class FileTableModel(QAbstractTableModel):
         selection, so nothing happens to a file which is not visible."""
         self.beginResetModel()
         self._all = items
-        self._items = [
+        self._items = self._filtered(items)
+        self.endResetModel()
+        self.countChanged.emit()
+
+    def _filtered(self, items: list[FileItem]) -> list[FileItem]:
+        return [
             item
             for item in items
             if (not self._types or item.type in self._types)
             and all(word in item.path.name.lower() for word in self._words)
         ]
-        self.endResetModel()
+
+    def _update(self, items: list[FileItem]):
+        """Only touch the rows which changed, so the others keep the selection, and the view
+        its position."""
+        self._all = items
+        wanted = self._filtered(items)
+        kept = {id(item) for item in wanted}
+        for row in reversed(range(len(self._items))):
+            if id(self._items[row]) not in kept:
+                self.beginRemoveRows(QModelIndex(), row, row)
+                del self._items[row]
+                self.endRemoveRows()
+        for row, item in enumerate(wanted):
+            if row < len(self._items) and self._items[row] is item:
+                continue
+            old = next((r for r in range(row, len(self._items)) if self._items[r] is item), -1)
+            if old >= 0:  # renamed, so it belongs to another place now
+                self.beginMoveRows(QModelIndex(), old, old, QModelIndex(), row)
+                self._items.insert(row, self._items.pop(old))
+                self.endMoveRows()
+            else:
+                self.beginInsertRows(QModelIndex(), row, row)
+                self._items.insert(row, item)
+                self.endInsertRows()
         self.countChanged.emit()
 
     def set_mode(self, mode: str):
@@ -222,6 +251,11 @@ class FileTableModel(QAbstractTableModel):
         item = self.item_at(row)
         return item.path.name if item else ""
 
+    @Slot(int, result=bool)
+    def isFolderAt(self, row: int) -> bool:
+        item = self.item_at(row)
+        return item is not None and item.is_folder
+
     def row_of(self, path: Path) -> int:
         return next((row for row, item in enumerate(self._items) if item.path == path), -1)
 
@@ -304,9 +338,15 @@ class FileTableModel(QAbstractTableModel):
             return path.name.lower()
 
         paths = sorted(folders, key=by_name) + sorted(files, key=by_name)
-        self._show([known.get(path) or FileItem(path, path in folders) for path in paths])
+        items = [known.get(path) or FileItem(path, path in folders) for path in paths]
+        if folder == self._folder:
+            self._update(items)
+        else:
+            self._folder = folder
+            self._show(items)
 
     def clear(self):
+        self._folder = None
         self._show([])
 
     def remove(self, row: int):

@@ -1,3 +1,5 @@
+<p align="center"><img src="logo.png" alt="FNBL logo: a donkey with a file-editing monocle" width="220"></p>
+
 # FNBL User Manual
 
 FNBL helps you to tidy up files. An LLM (a language model such as those behind chat assistants) reads each document and
@@ -44,15 +46,15 @@ Your documents are sent to the Ollama address in the settings, and nowhere else.
 
 | | | |
 |---|---|---|
-| 1 | **Open Folder** | Chooses the folder to work on |
+| 1 | **Open Folder** and **⟳** | Chooses the folder to work on, and reads it again |
 | 2 | **Names / Locations / Names and Locations** | Switches between renaming, moving, and both in one step. Folder and selection stay the same |
 | 3 | **Template** | The instructions for the LLM, see [Settings and templates](#9-settings-and-templates) |
-| 4 | **Targets** | The main folders of your filing structure. Only in *Locations* |
-| 5 | **Suggest / Move Selected** | Work on all selected rows. In *Names* it is *Rename Selected* |
+| 4 | **Targets** | The main folders of your filing structure. Not shown in *Names* |
+| 5 | **Suggest / Move Selected** | Work on all selected rows. In *Names* it is *Rename Selected*, in *Names and Locations* *Accept Selected*. If the window is narrow, they are called *Suggest* and *Accept* |
 | 6 | **Undo** | Takes back the last step |
 | 7 | **Settings** and **Help** | *Help* opens this manual in the browser, and shows the version and the licenses |
 | 8 | **Folder tree** | Click a name to show its content, click the arrow to open or close it |
-| 9 | **Filename** | Folders first, then files. Double-click opens the file or folder |
+| 9 | **Filename** and **Type** | Folders first, then files. Double-click opens the file or folder. The headers are also filters, see below |
 | 10 | **Hint** | Tells the LLM something it cannot know, see [Hints](#5-hints) |
 | 11 | **Suggestion** | The better name or location, with a reason for locations |
 | 12 | **Actions** | Work on this row only |
@@ -66,11 +68,23 @@ between. *Ctrl+A* selects all rows.
 * **Filename**: type a part of the name, for example `invoice`. *Ctrl+F* jumps there, *Esc* shows all names again.
 * **Type**: click it and tick one or more types, for example *PDF* and *PNG*. *Show all types* removes the ticks.
 
+![Only the PDF files](manual/filter.png)
+
 The status bar shows how many files are visible. Hidden files keep their hints and suggestions, but are never selected.
 So *Ctrl+A* followed by *Suggest Selected* only works on what you see. The filters stay when you open another folder or
 switch between *Names* and *Locations*.
 
-**New files do not show up?** Press *F5* to read the folder again.
+**Right-click a row** for more:
+
+* **Open File Location** shows the file or folder in the file manager.
+* **Delete File** moves the file to the recycle bin, after asking you. If several files are selected and you right-click one
+  of them, it deletes all of them. Folders are never deleted. *Undo* does not bring deleted files back, but you can restore
+  them from the recycle bin. Where there is none, as on some network drives, the files stay where they are.
+
+![The menu of a row](manual/context-menu.png)
+
+**New files do not show up?** Click **⟳** next to *Open Folder*, or press *F5*. FNBL reads the folders on the left and the
+files on the right again. The open folder, the selected rows, hints and suggestions stay as they are.
 
 ## 3. Better names
 
@@ -159,6 +173,8 @@ Hints and suggestions which you have not accepted are lost when you open another
 
 If a file needs a better name and a better location, click **Names and Locations** at the top.
 
+![A name and a location for each file](manual/both.png)
+
 1. Click *Suggest* in a row, or select several and click *Suggest Selected*. The LLM first chooses the locations of all
    files, and then their names.
 2. Check both. You can change the name in the field, and choose another folder with the folder button.
@@ -183,7 +199,7 @@ If you forgot to accept a name, *Locations* shows it in orange below the filenam
 ## 7. Undo
 
 The *Undo* button takes back the last step, and with further clicks the ones before. It says what comes next:
-*Undo Rename* or *Undo Move*. What you renamed or moved together is also taken back together.
+*Undo Rename*, *Undo Move*, or *Undo Rename and Move*. What you renamed or moved together is also taken back together.
 
 Undo works until you close FNBL. It does not bring back hints or suggestions.
 

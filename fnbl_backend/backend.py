@@ -1,8 +1,10 @@
 import logging
+import subprocess
+import sys
 from dataclasses import dataclass
 from pathlib import Path
 
-from PySide6.QtCore import Property, QModelIndex, QObject, QUrl, Signal, Slot
+from PySide6.QtCore import QFile, Property, QModelIndex, QObject, QUrl, Signal, Slot
 from PySide6.QtGui import QDesktopServices
 
 from fnbl_backend.file_table import FileItem, FileTableModel
@@ -172,8 +174,9 @@ class Backend(QObject):
 
     @Slot()
     def refresh(self):
-        if self._folder:
-            self._tree.sync(self._folder)
+        """Read the tree and the files again. The folder, the selection, the hints and the
+        suggestions stay as they are."""
+        self._tree.refresh()  # selects another folder if the current one is gone
         self._reload_files()
 
     def _reload_files(self):
@@ -196,6 +199,58 @@ class Backend(QObject):
                 self.folderOpened.emit(node.index())
         elif item:
             QDesktopServices.openUrl(QUrl.fromLocalFile(str(item.path)))
+
+    @Slot(int)
+    def openLocation(self, row: int):
+        """Show the file or folder in the file manager."""
+        item = self._table.item_at(row)
+        if not item:
+            return
+        if not item.path.exists():
+            self._set_message(f"{item.path} does not exist anymore")
+            return
+        try:
+            if sys.platform == "win32":
+                # as a string: Explorer needs the quotes only around the path
+                subprocess.Popen(f'explorer /select,"{item.path}"')
+            elif sys.platform == "darwin":
+                subprocess.Popen(["open", "-R", str(item.path)])
+            else:
+                QDesktopServices.openUrl(QUrl.fromLocalFile(str(item.path.parent)))
+        except OSError as error:
+            logger.warning("Cannot show %s: %s", item.path, error)
+            self._set_message(f"Cannot show {item.path}")
+
+    @Slot("QStringList")
+    def deleteFiles(self, names: list[str]):
+        """Move files to the recycle bin, never folders. Without a recycle bin, as on some
+        network drives, they stay where they are.
+
+        By name, as the rows may have changed while the user was asked."""
+        if self._worker is not None:
+            return
+        deleted, failed = [], []
+        for name in names:
+            row = self._table.row_of(self._folder / name)
+            item = self._table.item_at(row)
+            if not item or item.is_folder:
+                continue
+            if _move_to_trash(item.path):
+                logger.info("Moved to the recycle bin: %s", item.path)
+                deleted.append(item.path)
+                self._table.remove(row)
+            else:
+                logger.warning("Cannot move to the recycle bin: %s", item.path)
+                failed.append(item.path)
+        self._set_statistics("")
+        if failed:
+            self._set_message(
+                f"{len(deleted)} moved to the recycle bin, {len(failed)} failed: {failed[-1]}"
+            )
+        elif len(deleted) == 1:
+            self._set_message(f"Moved to the recycle bin: {deleted[0]}")
+        elif deleted:
+            self._set_message(f"{len(deleted)} files moved to the recycle bin")
 
     # -- names or locations
 
@@ -565,6 +620,11 @@ class Backend(QObject):
         if isinstance(self._worker, MoveWorker):
             return self._worker.wait()  # completes the current file
         return self._worker.wait(milliseconds)
+
+
+def _move_to_trash(path: Path) -> bool:
+    result = QFile.moveToTrash(str(path))
+    return result[0] if isinstance(result, tuple) else result
 
 
 def _same_folder(a: Path, b: Path) -> bool:
