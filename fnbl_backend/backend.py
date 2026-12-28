@@ -420,7 +420,11 @@ class Backend(QObject):
         # the innermost target wins if targets are nested
         matches = [t for t in self._targets.targets if folder.is_relative_to(t.path)]
         if not matches or not folder.is_dir():
-            self._set_message(f"{folder} does not belong to one of the targets")
+            # Never keep the suggestion: it would be accepted instead of the choice of the user.
+            logger.info("Chosen manually, but not inside of a target: %s", folder)
+            problem = f"{folder} does not belong to one of the targets"
+            self._table.set_suggestion(row, note=f"Not possible: {problem}", failed=True)
+            self._set_message(problem)
             return
         item = self._table.item_at(row)
         if item and item.is_folder and folder.is_relative_to(item.path):
@@ -428,6 +432,7 @@ class Backend(QObject):
             return
         target = max(matches, key=lambda t: len(t.path.parts))
         label = "/".join((target.name, *folder.relative_to(target.path).parts))
+        logger.info("Chosen manually: %s", folder)
         self._table.set_suggestion(row, folder, label, "Chosen manually")
 
     @Slot(int, result=QUrl)

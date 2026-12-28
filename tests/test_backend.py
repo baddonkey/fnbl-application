@@ -161,6 +161,28 @@ def test_manual_location_has_to_be_inside_a_target(env, tmp_path):
     assert table.item_at(0).location == "Records/Tax"
 
 
+def test_manual_location_replaces_the_suggestion(env, tmp_path):
+    backend, table, _, _, source, target = env
+    (target / "Other").mkdir()
+    table.set_mode("both")
+    for name in ("a.pdf", "b.pdf"):
+        backend._suggested(source / name, Suggestion(Folder("Records/Tax", target / "Tax"), "r"))
+
+    backend.chooseLocation(0, QUrl.fromLocalFile(str(target / "Other") + "/"))
+    backend.accept([0])
+    wait(backend)
+    assert (target / "Other" / "a.pdf").exists()
+
+    # not possible, so the suggestion must not be used either
+    row = table.row_of(source / "b.pdf")
+    backend.chooseLocation(row, QUrl.fromLocalFile(str(tmp_path)))
+    item = table.item_at(row)
+    assert item.failed and not item.movable and "does not belong" in item.note
+    backend.accept([row])
+    wait(backend)
+    assert (source / "b.pdf").exists() and not list((target / "Tax").iterdir())
+
+
 def test_targets_are_persisted_with_unique_names(env, tmp_path):
     _, _, targets, settings, _, _ = env
     other = tmp_path / "other" / "Records"
