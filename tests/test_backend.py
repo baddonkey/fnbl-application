@@ -1,6 +1,7 @@
 import json
 import sys
 import time
+import unicodedata
 from types import SimpleNamespace
 
 import pytest
@@ -401,6 +402,16 @@ def test_delete_only_files_by_name(env, monkeypatch):
     assert asked == ["a.pdf", "b.pdf"]
     assert [table.filenameAt(row) for row in range(table.rowCount())] == ["folder", "b.pdf", "c.pdf"]
     assert "1 moved to the recycle bin, 1 failed" in backend.message
+
+
+@pytest.mark.parametrize("form", ["NFC", "NFD"])
+def test_filter_finds_accents_however_they_are_stored(env, form):
+    backend, table, _, _, source, _ = env
+    (source / unicodedata.normalize(form, "Müller.pdf")).touch()
+    backend.refresh()
+    for typed in ("NFC", "NFD"):
+        table.setNameFilter(unicodedata.normalize(typed, "MÜLL"))
+        assert table.rowCount() == 1
 
 
 @pytest.mark.skipif(sys.platform != "win32", reason="Explorer")

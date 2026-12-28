@@ -1,4 +1,5 @@
 import os
+import unicodedata
 from collections import Counter
 from dataclasses import dataclass
 from pathlib import Path
@@ -10,6 +11,11 @@ from fnbl_backend.prompts import BOTH, LOCATIONS, NAMES
 
 FOLDER, OTHER = "Folder", "Other"
 SAME_TYPE = {"JPEG": "JPG", "TIFF": "TIF", "HTML": "HTM"}
+
+
+def _comparable(text: str) -> str:
+    """macOS often stores "ü" as "u" and a separate accent, unlike what is typed."""
+    return unicodedata.normalize("NFC", text).lower()
 
 
 @dataclass
@@ -122,7 +128,7 @@ class FileTableModel(QAbstractTableModel):
     @Slot(str)
     def setNameFilter(self, text: str):
         """All words have to be part of the filename."""
-        words = text.lower().split()
+        words = _comparable(text).split()
         if words != self._words:
             self._words = words
             self._show(self._all)
@@ -141,7 +147,7 @@ class FileTableModel(QAbstractTableModel):
             item
             for item in items
             if (not self._types or item.type in self._types)
-            and all(word in item.path.name.lower() for word in self._words)
+            and all(word in _comparable(item.path.name) for word in self._words)
         ]
 
     def _update(self, items: list[FileItem]):

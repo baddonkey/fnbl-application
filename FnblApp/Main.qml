@@ -52,7 +52,7 @@ Page {
                     focusPolicy: Qt.NoFocus // a field being edited stays active
                     onClicked: backend.refresh()
                     ToolTip.visible: hovered
-                    ToolTip.text: qsTr("Read the folders and files again (F5)")
+                    ToolTip.text: qsTr("Read the folders and files again (%1)").arg(Qt.platform.os === "osx" ? "⌘R" : "F5")
                 }
 
                 ToolSeparator {}
@@ -551,7 +551,7 @@ Page {
                         }
                         Keys.onEscapePressed: clear()
                         ToolTip.visible: hovered && !activeFocus
-                        ToolTip.text: qsTr("Type a part of the filename to show only these files (Ctrl+F). Esc shows all.")
+                        ToolTip.text: qsTr("Type a part of the filename to show only these files (%1). Esc shows all.").arg(Qt.platform.os === "osx" ? "⌘F" : "Ctrl+F")
 
                         Shortcut {
                             sequences: [StandardKey.Find]

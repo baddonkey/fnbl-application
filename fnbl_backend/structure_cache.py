@@ -9,6 +9,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import Callable
 
+from fnbl_backend.macos import is_bundle
 from fnbl_backend.structure import ALL_LEVELS, Folder, Target, scan_target
 
 logger = logging.getLogger(__name__)
@@ -96,7 +97,7 @@ class StructureCache:
 
     def add_tree(self, folder: Path):
         """Take over a folder with all its subfolders, after moving it into a target."""
-        if self._containing(folder):
+        if self._containing(folder) and not is_bundle(folder):
             pending = [scan_target(Target(folder.name, folder))]
             while pending:
                 current = pending.pop()

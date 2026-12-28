@@ -14,6 +14,8 @@ import uuid
 from pathlib import Path
 from typing import Callable
 
+from fnbl_backend.macos import copy_attributes, refuse_locked, set_creation_date
+
 logger = logging.getLogger(__name__)
 
 
@@ -62,13 +64,14 @@ def undo_move(original: Path, current: Path) -> Path:
 
 
 def copy_verified(source: Path, copy: Path) -> str:
-    """Copy a file with its dates and compare the SHA-256. Returns the checksum."""
+    """Copy a file with its dates and attributes, and compare the SHA-256. Returns the checksum."""
     before = source.stat()
     shutil.copy2(source, copy)
     _flush(copy)
     expected, actual = sha256(source), sha256(copy)
     if expected != actual:
         raise VerificationError(f"The SHA-256 of the copy differs. {source.name} was not moved.")
+    copy_attributes(source, copy)  # before copystat, which may make it read-only
     shutil.copystat(source, copy)
     keep_times(before, copy)
     return expected
@@ -102,6 +105,7 @@ def undo_rename(original: Path, current: Path) -> Path:
 
 def _safe_move(source: Path, wanted: Path, rename: bool) -> Path:
     before = source.stat()
+    refuse_locked(before, source)
     # An incomplete copy must never be visible under the real name.
     part = wanted.parent / f".fnbl-{uuid.uuid4().hex}.part"
     destination = None
@@ -167,7 +171,10 @@ def _remove(path: Path):
 
 
 def keep_times(source: os.stat_result, path: Path):
-    """Copies get a new creation date on Windows; keep the original one."""
+    """Copies get a new creation date on Windows and macOS; keep the original one."""
+    if sys.platform == "darwin":
+        set_creation_date(path, source.st_birthtime)
+        return
     if sys.platform != "win32":
         return
 
