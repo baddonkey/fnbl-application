@@ -87,7 +87,8 @@ Templates can use these placeholders: `{text}`, `{filename}`, `{creation_date}`,
    target and subfolder.
    Write something into the **hint** column first if you want to give the LLM a direction, like "client Acme" or
    "private, not business". The hint takes precedence over the judgment of the LLM.
-4. **Move**: accept the suggestion, or choose another folder of a target. Nothing is moved before.
+4. **Move**: accept the suggestion, or choose any other folder yourself, also outside of the targets. Nothing is
+   moved before.
    Existing files are never overwritten (`name (1).pdf`), and *Undo* takes moves back until the application is closed.
 
 **Folders** are listed above the files and can be suggested and moved as a whole. The LLM then only gets the names of the

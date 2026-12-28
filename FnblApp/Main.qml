@@ -248,7 +248,7 @@ Page {
     FolderDialog {
         id: locationDialog
         property int targetRow: -1
-        title: qsTr("Select a folder inside of one of the targets")
+        title: qsTr("Select the new location")
         acceptLabel: qsTr("Select")
         onAccepted: backend.chooseLocation(targetRow, selectedFolder)
     }
@@ -1025,8 +1025,6 @@ Page {
                                 icon.color: cell.textColor
                                 icon.width: 18
                                 icon.height: 18
-                                enabled: targetModel.count > 0
-                                opacity: enabled ? 1 : 0.4
                                 onClicked: {
                                     locationDialog.targetRow = cell.row
                                     locationDialog.currentFolder = backend.locationUrl(cell.row)

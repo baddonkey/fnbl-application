@@ -415,25 +415,34 @@ class Backend(QObject):
 
     @Slot(int, QUrl)
     def chooseLocation(self, row: int, folder_url: QUrl):
-        """Override the suggestion by a folder of one of the targets."""
+        """Override the suggestion by any folder. Only the LLM is limited to the targets."""
+        item = self._table.item_at(row)
+        if not item:
+            return
         folder = Path(folder_url.toLocalFile())
-        # the innermost target wins if targets are nested
-        matches = [t for t in self._targets.targets if folder.is_relative_to(t.path)]
-        if not matches or not folder.is_dir():
+        problem = ""
+        if not folder.is_absolute() or not folder.is_dir():
+            problem = f"{folder} is not available"
+        elif item.is_folder and folder.is_relative_to(item.path):
+            problem = "A folder cannot be moved into itself"
+        if problem:
             # Never keep the suggestion: it would be accepted instead of the choice of the user.
-            logger.info("Chosen manually, but not inside of a target: %s", folder)
-            problem = f"{folder} does not belong to one of the targets"
+            logger.info("Cannot use the chosen folder %s: %s", folder, problem)
             self._table.set_suggestion(row, note=f"Not possible: {problem}", failed=True)
             self._set_message(problem)
             return
-        item = self._table.item_at(row)
-        if item and item.is_folder and folder.is_relative_to(item.path):
-            self._set_message("A folder cannot be moved into itself")
-            return
+
+        logger.info("Chosen manually for %s: %s", item.path, folder)
+        self._table.set_suggestion(row, folder, self._location_label(folder), "Chosen manually")
+
+    def _location_label(self, folder: Path) -> str:
+        """Like the ones of the LLM within a target, otherwise the whole path."""
+        matches = [t for t in self._targets.targets if folder.is_relative_to(t.path)]
+        if not matches:
+            return folder.as_posix().strip("/") or folder.as_posix()
+        # the innermost target wins if targets are nested
         target = max(matches, key=lambda t: len(t.path.parts))
-        label = "/".join((target.name, *folder.relative_to(target.path).parts))
-        logger.info("Chosen manually: %s", folder)
-        self._table.set_suggestion(row, folder, label, "Chosen manually")
+        return "/".join((target.name, *folder.relative_to(target.path).parts))
 
     @Slot(int, result=QUrl)
     def locationUrl(self, row: int) -> QUrl:
@@ -442,7 +451,9 @@ class Backend(QObject):
         if item and item.destination:
             return QUrl.fromLocalFile(str(item.destination))
         targets = self._targets.targets
-        return QUrl.fromLocalFile(str(targets[0].path)) if targets else QUrl()
+        if targets:
+            return QUrl.fromLocalFile(str(targets[0].path))
+        return QUrl.fromLocalFile(str(item.path.parent)) if item else QUrl()
 
     # -- moving
 

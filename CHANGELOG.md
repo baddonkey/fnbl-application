@@ -11,8 +11,8 @@ All notable changes of FNBL. The versions follow [semantic versioning](https://s
   Refresh your targets once if they contain some.
 - macOS: files from iCloud can be moved to network drives. It failed with "Invalid argument" before.
 - macOS: files locked in the Finder are refused with a clear message, and leave no hidden copy behind.
-- Choosing a location outside of the targets removes the suggestion and shows the problem in the row. Before, *Accept*
-  still used the suggestion.
+- You can choose any folder as the location of a file yourself, also outside of the targets. Before, such a choice was
+  refused, and *Accept* still used the suggestion.
 - The filter for filenames finds names with accents, no matter how they are stored.
 
 ## [0.2.0] - 2026-12-28
