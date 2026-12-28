@@ -123,7 +123,8 @@ far are kept.
 3. Check the suggestion. The first name is the target, followed by its folders. The line below is the reason.
 4. Click *Move*, or *Move Selected* for all selected rows.
 
-If you prefer another folder, click the folder symbol at the end of the row and choose one within your targets.
+If you prefer another folder, click the folder symbol at the end of the row and choose one. It does not have to be
+within your targets, they only limit what the LLM can suggest.
 The **✕** button discards a suggestion.
 
 ### What the results mean

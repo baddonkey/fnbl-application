@@ -1,3 +1,4 @@
+import errno
 import os
 import stat
 import subprocess
@@ -17,6 +18,7 @@ from tests.test_backend import env  # noqa: F401
 pytestmark = pytest.mark.skipif(sys.platform != "darwin", reason="macOS")
 
 TAGS, FORK = "com.apple.metadata:_kMDItemUserTags", "com.apple.ResourceFork"
+UF_TRACKED = 0x40
 CREATED, CHANGED = 1_500_000_000, 1_700_000_000
 
 
@@ -84,6 +86,39 @@ def test_file_stays_if_the_tags_cannot_be_copied(folders, monkeypatch):
     with pytest.raises(OSError, match="no tags"):
         move_file(source / "sub" / "a.txt", target)
     assert (source / "sub" / "a.txt").read_text() == "a" and not list(target.iterdir())
+
+
+def test_flags_of_icloud_do_not_stop_a_move(folders, monkeypatch):
+    """Network drives refuse UF_TRACKED with "Invalid argument"."""
+    source, target = folders
+    file = source / "sub" / "a.txt"
+    for path in (file, source / "sub"):
+        os.chflags(path, stat.UF_HIDDEN | UF_TRACKED)
+        assert path.stat().st_flags & UF_TRACKED
+    chflags = os.chflags
+
+    def refusing(path, flags, **options):
+        if flags & UF_TRACKED:
+            raise OSError(errno.EINVAL, "Invalid argument", str(path))
+        chflags(path, flags, **options)
+
+    monkeypatch.setattr(os, "chflags", refusing)
+    moved = move_folder(source, target)
+    for path in (moved / "sub" / "a.txt", moved / "sub"):
+        assert path.stat().st_flags & stat.UF_HIDDEN
+    assert move_file(moved / "sub" / "a.txt", target).read_text() == "a"
+
+
+def test_drive_without_flags(folders, monkeypatch):
+    source, target = folders
+    file = source / "sub" / "a.txt"
+    os.chflags(file, stat.UF_HIDDEN)
+
+    def refusing(*args, **options):
+        raise OSError(errno.EINVAL, "Invalid argument")
+
+    monkeypatch.setattr(os, "chflags", refusing)
+    assert move_file(file, target).read_text() == "a"
 
 
 @pytest.mark.parametrize("locked", ["sub/a.txt", "sub", "."])

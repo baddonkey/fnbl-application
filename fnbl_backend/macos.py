@@ -4,6 +4,7 @@ import ctypes
 import errno
 import logging
 import os
+import shutil
 import stat
 import sys
 from functools import lru_cache
@@ -16,6 +17,8 @@ logger = logging.getLogger(__name__)
 COPYFILE_XATTR = 1 << 2
 ATTR_BIT_MAP_COUNT = 5
 ATTR_CMN_CRTIME = 0x200
+# Those set by users. macOS manages the others itself, like UF_TRACKED of files in iCloud.
+KEPT_FLAGS = stat.UF_HIDDEN | stat.UF_NODUMP
 
 
 class _AttrList(ctypes.Structure):
@@ -55,6 +58,34 @@ def refuse_locked(info: os.stat_result, path: Path):
     """Neither a file locked in the Finder nor its copy, which is locked too, can be removed."""
     if getattr(info, "st_flags", 0) & (stat.UF_IMMUTABLE | stat.SF_IMMUTABLE):
         raise PermissionError(f"{path.name} is locked. Unlock it in the Finder first")
+
+
+def copy_file(source: Path, copy: Path):
+    """The content, dates and mode."""
+    if sys.platform == "darwin":
+        shutil.copyfile(source, copy)
+        copy_stat(source, copy)
+    else:
+        shutil.copy2(source, copy)
+
+
+def copy_stat(source: Path, copy: Path):
+    """The dates and the mode, on macOS also flags like "hidden".
+
+    The shutil module copies all flags there, and fails if the drive refuses one of them,
+    as network drives do with files from iCloud."""
+    if sys.platform != "darwin":
+        shutil.copystat(source, copy)
+        return
+    info = source.stat()
+    os.utime(copy, ns=(info.st_atime_ns, info.st_mtime_ns))
+    copy.chmod(stat.S_IMODE(info.st_mode))
+    flags = info.st_flags & KEPT_FLAGS
+    if flags:
+        try:
+            os.chflags(copy, flags)
+        except OSError as error:
+            logger.warning("The drive cannot store the flags of %s: %s", source, error)
 
 
 def copy_attributes(source: Path, copy: Path):

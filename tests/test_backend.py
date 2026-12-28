@@ -2,6 +2,7 @@ import json
 import sys
 import time
 import unicodedata
+from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
@@ -153,12 +154,55 @@ def test_file_already_in_place_is_not_movable(env):
     assert table.item_at(0).destination is None
 
 
-def test_manual_location_has_to_be_inside_a_target(env, tmp_path):
-    backend, table, _, _, _, target = env
+def test_manual_location_replaces_the_suggestion(env, tmp_path):
+    """Within a target or anywhere else"""
+    backend, table, _, _, source, target = env
+    elsewhere = tmp_path / "elsewhere"
+    elsewhere.mkdir()
+    (target / "Other").mkdir()
+    table.set_mode("both")
+    for name in ("a.pdf", "b.pdf"):
+        backend._suggested(source / name, Suggestion(Folder("Records/Tax", target / "Tax"), "r"))
+
+    backend.chooseLocation(0, QUrl.fromLocalFile(str(target / "Other") + "/"))
+    assert table.item_at(0).location == "Records/Other"
+    backend.chooseLocation(1, QUrl.fromLocalFile(str(elsewhere)))
+    assert table.item_at(1).location == elsewhere.as_posix().strip("/")
+    backend.accept([0, 1])
+    wait(backend)
+    assert (target / "Other" / "a.pdf").exists() and (elsewhere / "b.pdf").exists()
+    assert not list((target / "Tax").iterdir())
+
+    backend.undo()
+    wait(backend)
+    assert (source / "a.pdf").exists() and (source / "b.pdf").exists()
+
+
+def test_manual_location_works_without_targets(env, tmp_path):
+    backend, table, targets, _, source, _ = env
+    targets.remove(0)
+    assert not targets.targets
+    assert Path(backend.locationUrl(0).toLocalFile()) == source
     backend.chooseLocation(0, QUrl.fromLocalFile(str(tmp_path)))
-    assert table.item_at(0).destination is None
-    backend.chooseLocation(0, QUrl.fromLocalFile(str(target / "Tax")))
-    assert table.item_at(0).location == "Records/Tax"
+    backend.move([0])
+    wait(backend)
+    assert (tmp_path / "a.pdf").exists()
+
+
+def test_impossible_location_removes_the_suggestion(env, tmp_path):
+    backend, table, _, _, source, target = env
+    (source / "Project" / "sub").mkdir(parents=True)
+    backend.refresh()
+    for row, url in (
+        (0, QUrl.fromLocalFile(str(source / "Project" / "sub"))),  # into itself
+        (1, QUrl.fromLocalFile(str(tmp_path / "missing"))),
+        (2, QUrl()),
+    ):
+        item = table.item_at(row)
+        backend._suggested(item.path, Suggestion(Folder("Records/Tax", target / "Tax"), "r"))
+        assert item.movable
+        backend.chooseLocation(row, url)
+        assert item.failed and not item.movable and "Not possible" in item.note
 
 
 def test_targets_are_persisted_with_unique_names(env, tmp_path):

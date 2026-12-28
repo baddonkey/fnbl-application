@@ -65,14 +65,14 @@ def check_nothing_happened(source, target, before):
 def test_damaged_copy_keeps_the_source(env, monkeypatch):
     source, target = env
     before = content(source)
-    copy2 = mover.shutil.copy2
+    copy_file = mover.copy_file
 
     def damaging(a, b):
-        copy2(a, b)
+        copy_file(a, b)
         if Path(b).name == "b.txt":
             Path(b).write_text("damaged")
 
-    monkeypatch.setattr(mover.shutil, "copy2", damaging)
+    monkeypatch.setattr(mover, "copy_file", damaging)
     with pytest.raises(mover.VerificationError):
         move_folder(source, target)
     check_nothing_happened(source, target, before)

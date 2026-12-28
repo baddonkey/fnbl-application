@@ -305,13 +305,13 @@ def move_env(tmp_path):
 
 def test_damaged_copy_keeps_the_source(move_env, monkeypatch):
     source, folder = move_env
-    copy2 = mover.shutil.copy2
+    copy_file = mover.copy_file
 
     def damaging_copy(a, b):
-        copy2(a, b)
+        copy_file(a, b)
         Path(b).write_text("c0ntent")
 
-    monkeypatch.setattr(mover.shutil, "copy2", damaging_copy)
+    monkeypatch.setattr(mover, "copy_file", damaging_copy)
     with pytest.raises(mover.VerificationError):
         move_file(source, folder)
     assert source.read_text() == "content"
