@@ -9,3 +9,5 @@ deployment/
 pysidedeploy.spec
 .vscode/
 .DS_Store
+video-out/
+/tools/video/build/
