@@ -55,6 +55,16 @@ class TreeModel(QStandardItemModel):
             else:
                 return None
 
+    def refresh(self):
+        """Take over added and removed subfolders of all nodes which were read so far."""
+        nodes = [self.invisibleRootItem().child(row) for row in range(self.rowCount())]
+        while nodes:
+            node = nodes.pop()
+            path = node.data(self.AbsolutePathRole)
+            if path:  # not a placeholder
+                self.sync(Path(path))
+                nodes += [node.child(row) for row in range(node.rowCount())]
+
     def sync(self, path: Path):
         """Take over added and removed subfolders, leaving the other nodes as they are."""
         item = self.find(path)

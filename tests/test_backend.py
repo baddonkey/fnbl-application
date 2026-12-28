@@ -1,9 +1,10 @@
 import json
+import sys
 import time
 from types import SimpleNamespace
 
 import pytest
-from PySide6.QtCore import QUrl
+from PySide6.QtCore import QPersistentModelIndex, QUrl
 from PySide6.QtTest import QTest
 
 from fnbl_backend.backend import Backend
@@ -336,3 +337,79 @@ def test_targets_saved_by_older_versions_get_the_default_levels(tmp_path, qt_app
     path = tmp_path / "old.json"
     path.write_text('{"targets": [{"name": "W", "path": "Z:/Wiki", "description": ""}]}')
     assert Settings(path).targets[0].levels == 5
+
+
+def test_refresh_keeps_selection_and_follows_the_disk(env):
+    backend, table, _, _, source, _ = env
+    selected = [QPersistentModelIndex(table.index(row, 0)) for row in (0, 2)]  # a and c
+    resets = []
+    table.modelReset.connect(lambda: resets.append(1))
+    table.setHint(2, "keep me")
+    (source / "b.pdf").unlink()
+    (source / "aa.pdf").touch()
+    (source / "sub").mkdir()
+    backend.refresh()
+    names = [table.filenameAt(row) for row in range(table.rowCount())]
+    assert names == ["sub", "a.pdf", "aa.pdf", "c.pdf"]
+    assert [table.filenameAt(index.row()) for index in selected] == ["a.pdf", "c.pdf"]
+    assert table.item_at(3).hint == "keep me" and not resets
+    assert (table.shownCount, table.totalCount) == (4, 4)
+
+
+def test_refresh_moves_renamed_rows_and_respects_the_filter(env):
+    backend, table, _, _, source, _ = env
+    index = QPersistentModelIndex(table.index(0, 0))
+    (source / "a.pdf").rename(source / "z.pdf")
+    table.renamed(source / "a.pdf", source / "z.pdf")
+    backend.refresh()
+    assert [table.filenameAt(row) for row in range(3)] == ["b.pdf", "c.pdf", "z.pdf"]
+    assert index.row() == 2
+
+    table.setNameFilter("new")
+    (source / "new.pdf").touch()
+    (source / "other.pdf").touch()
+    backend.refresh()
+    assert [table.filenameAt(row) for row in range(table.rowCount())] == ["new.pdf"]
+    assert table.totalCount == 5
+
+
+def test_refresh_reads_all_open_folders_of_the_tree(env):
+    backend, _, _, _, source, _ = env
+    tree = backend._tree
+    (source / "one" / "deep").mkdir(parents=True)
+    backend.refresh()
+    one = tree.find(source / "one")
+    tree.load_children(one.index())
+    (source / "one" / "new").mkdir()
+    (source / "one" / "deep").rmdir()
+    backend.refresh()  # the selected folder is the one above
+    assert [one.child(row).text() for row in range(one.rowCount())] == ["new"]
+
+
+def test_delete_only_files_by_name(env, monkeypatch):
+    backend, table, _, _, source, _ = env
+    (source / "folder").mkdir()
+    backend.refresh()
+    asked = []
+
+    def trash(path):
+        asked.append(path.name)
+        return path.name != "b.pdf"
+
+    monkeypatch.setattr("fnbl_backend.backend._move_to_trash", trash)
+    backend.deleteFiles(["folder", "a.pdf", "b.pdf", "missing.pdf"])
+    assert asked == ["a.pdf", "b.pdf"]
+    assert [table.filenameAt(row) for row in range(table.rowCount())] == ["folder", "b.pdf", "c.pdf"]
+    assert "1 moved to the recycle bin, 1 failed" in backend.message
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="Explorer")
+def test_open_location_selects_the_file(env, monkeypatch):
+    backend, _, _, _, source, _ = env
+    commands = []
+    monkeypatch.setattr("fnbl_backend.backend.subprocess.Popen", commands.append)
+    backend.openLocation(1)
+    assert commands == [f'explorer /select,"{source / "b.pdf"}"']
+    (source / "b.pdf").unlink()
+    backend.openLocation(1)
+    assert len(commands) == 1 and "does not exist" in backend.message

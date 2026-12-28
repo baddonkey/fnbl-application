@@ -45,6 +45,16 @@ Page {
                     ToolTip.text: qsTr("Open the top folder to browse for files")
                 }
 
+                ToolButton {
+                    objectName: "refreshButton"
+                    icon.color: palette.buttonText
+                    icon.source: "icons/refresh.svg"
+                    focusPolicy: Qt.NoFocus // a field being edited stays active
+                    onClicked: backend.refresh()
+                    ToolTip.visible: hovered
+                    ToolTip.text: qsTr("Read the folders and files again (F5)")
+                }
+
                 ToolSeparator {}
 
                 // The use cases. Folder and selection stay the same when switching.
@@ -257,6 +267,79 @@ Page {
 
     ThirdPartyDialog {
         id: thirdPartyDialog
+    }
+
+    // For the row under the mouse, or all selected rows if it is one of them
+    Menu {
+        id: rowMenu
+        objectName: "rowMenu"
+        popupType: Popup.Item
+        property int row: -1
+        property var files: [] // the rows of the files, without folders
+
+        function show(clickedRow, position) {
+            if (!selectedRows().includes(clickedRow))
+                tableView.selectRow(clickedRow, Qt.NoModifier)
+            row = clickedRow
+            files = selectedRows().filter(r => !tableModel.isFolderAt(r))
+            popup(page, position)
+        }
+
+        MenuItem {
+            objectName: "openLocationItem"
+            text: qsTr("Open File Location")
+            onTriggered: backend.openLocation(rowMenu.row)
+        }
+
+        MenuSeparator {}
+
+        MenuItem {
+            objectName: "deleteItem"
+            text: rowMenu.files.length > 1 ? qsTr("Delete %1 Files ...").arg(rowMenu.files.length) : qsTr("Delete File ...")
+            enabled: rowMenu.files.length > 0 && !tableModel.isFolderAt(rowMenu.row)
+            onTriggered: deleteDialog.show(rowMenu.files)
+        }
+    }
+
+    Dialog {
+        id: deleteDialog
+        objectName: "deleteDialog"
+        property var names: []
+
+        function show(files) {
+            names = files.map(row => tableModel.filenameAt(row))
+            question.text = files.length > 1 ? qsTr("Move %1 files to the recycle bin?").arg(files.length)
+                : qsTr("Move \"%1\" to the recycle bin?").arg(names[0])
+            open()
+        }
+
+        title: qsTr("Delete")
+        width: 460
+        anchors.centerIn: parent
+        modal: true
+        focus: true
+        closePolicy: Popup.CloseOnEscape
+        onAccepted: backend.deleteFiles(names)
+
+        Label {
+            id: question
+            width: parent.width
+            wrapMode: Text.Wrap
+            textFormat: Text.PlainText
+        }
+
+        footer: DialogButtonBox {
+            Button {
+                objectName: "confirmDelete"
+                text: qsTr("Delete")
+                DialogButtonBox.buttonRole: DialogButtonBox.AcceptRole
+            }
+
+            Button {
+                text: qsTr("Cancel")
+                DialogButtonBox.buttonRole: DialogButtonBox.RejectRole
+            }
+        }
     }
 
     Dialog {
@@ -592,6 +675,13 @@ Page {
                     selectionModel: ItemSelectionModel {
                         model: tableModel
                     }
+
+                    Connections {
+                        target: tableModel
+                        function onRowsInserted() { tableView.selectionAnchorRow = -1 }
+                        function onRowsRemoved() { tableView.selectionAnchorRow = -1 }
+                        function onRowsMoved() { tableView.selectionAnchorRow = -1 }
+                    }
                     ScrollBar.vertical: ScrollBar {}
 
                     columnWidthProvider: column => {
@@ -667,6 +757,11 @@ Page {
 
                             onTapped: tableView.selectRow(cell.row, point.modifiers)
                             onDoubleTapped: backend.openFile(cell.row)
+                        }
+
+                        TapHandler {
+                            acceptedButtons: Qt.RightButton
+                            onTapped: eventPoint => rowMenu.show(cell.row, cell.mapToItem(page, eventPoint.position))
                         }
 
                         HoverHandler {

@@ -17,6 +17,8 @@ All notable changes of FNBL. The versions follow [semantic versioning](https://s
 - New column with the file type. The headers of *Filename* and *Type* contain filters.
 - Pressing Enter in the hint field starts the suggestion for this row.
 - The log contains the prompts sent to the LLM, not only its answers.
+- Right-clicking a row offers *Open File Location* and *Delete File*, which moves files to the recycle bin.
+- New button to refresh the folders and files. The selection and the scroll position stay as they are, also with *F5*.
 
 ## [0.1.2] - 2026-12-27
 

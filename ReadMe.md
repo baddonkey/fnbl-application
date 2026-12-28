@@ -1,3 +1,5 @@
+<p align="center"><img src="docs/logo.png" alt="FNBL logo: a donkey with a file-editing monocle" width="220"></p>
+
 # FNBL - Files Need Better Locations
 [![CI](https://github.com/baddonkey/fnbl-application/actions/workflows/ci.yml/badge.svg)](https://github.com/baddonkey/fnbl-application/actions/workflows/ci.yml)
 
@@ -12,6 +14,8 @@ New to FNBL? Read the [user manual](docs/UserManual.md).
 ![Suggest a better name](docs/names.png)
 
 ![Suggest a better location](docs/hero-shot.png)
+
+![Suggest both in one step](docs/both.png)
 
 ## Names and Locations
 
@@ -31,6 +35,9 @@ Two use cases for the same folder, switched in the toolbar. The folder and the s
 
 The headers of the table contain **filters**, in both modes: type a part of the name into *Filename* (*Ctrl+F*), and
 tick the types to show in *Type*. Hidden files are never selected.
+
+**Right-click** a row to open its location in the file manager, or to move files to the recycle bin. The refresh button
+(*F5*) reads the folders and files again, and keeps the selection, hints and suggestions.
 
 A **hint** gives the LLM a direction for a single row. Press Enter in it to get the suggestion. To use it for several rows, drag the small square at its corner up
 or down. Hints already there are replaced.

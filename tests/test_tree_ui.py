@@ -139,3 +139,55 @@ def test_double_click_on_a_listed_folder_opens_it(ui):
     QTest.mouseDClick(ui.view, Qt.LeftButton, Qt.NoModifier, QPoint(int(pos.x()), int(pos.y())))
     QTest.qWait(600)
     assert ui.files == ["inner.txt"] and ui.rows == 4
+
+
+def test_context_menu_and_refresh_button(ui, tmp_path, monkeypatch):
+    for name in ("x.txt", "y.txt"):
+        (tmp_path / "source" / "beta" / name).touch()
+    ui.click(2, 100)
+    assert ui.files == ["beta.txt", "x.txt", "y.txt"]
+    root = ui.view.rootObject()
+    table_view = root.findChild(QQuickItem, "tableView")
+    selection = table_view.property("selectionModel")
+
+    def press(item_or_row, button=Qt.LeftButton, modifier=Qt.NoModifier):
+        if isinstance(item_or_row, int):
+            pos = table_view.mapToScene(QPointF(80, item_or_row * 52 + 26))
+        else:
+            pos = item_or_row.mapToScene(QPointF(item_or_row.width() / 2, item_or_row.height() / 2))
+        QTest.mouseClick(ui.view, button, modifier, QPoint(int(pos.x()), int(pos.y())))
+        QTest.qWait(300)
+
+    def selected():
+        return sorted(index.row() for index in selection.selectedRows(0))
+
+    def visible(name):
+        return next(i for i in find_items(ui.view.contentItem(), name) if i.isVisible())
+
+    # refreshing keeps the folder, the selection and the field being edited
+    press(1)
+    press(2, modifier=Qt.ControlModifier)
+    (tmp_path / "source" / "beta" / "a.txt").touch()
+    (tmp_path / "source" / "gamma").mkdir()
+    press(visible("refreshButton"))
+    assert ui.files == ["a.txt", "beta.txt", "x.txt", "y.txt"] and ui.rows == 4
+    assert selected() == [2, 3]
+
+    # a row of the selection stands for all of them, another one only for itself
+    trashed = []
+    monkeypatch.setattr(
+        "fnbl_backend.backend._move_to_trash", lambda path: trashed.append(path.name) or True
+    )
+    press(3, Qt.RightButton)
+    assert selected() == [2, 3] and visible("deleteItem").property("text") == "Delete 2 Files ..."
+    corner = visible("openLocationItem").mapToScene(QPointF())
+    clicked = table_view.mapToScene(QPointF(80, 3 * 52 + 26))
+    assert abs(corner.x() - clicked.x()) < 20 and abs(corner.y() - clicked.y()) < 20
+    QTest.keyClick(ui.view, Qt.Key_Escape)
+    QTest.qWait(300)
+    press(0, Qt.RightButton)
+    assert selected() == [0] and visible("deleteItem").property("text") == "Delete File ..."
+    press(visible("deleteItem"))
+    assert trashed == []  # asks first
+    press(visible("confirmDelete"))
+    assert trashed == ["a.txt"] and ui.files == ["beta.txt", "x.txt", "y.txt"]
