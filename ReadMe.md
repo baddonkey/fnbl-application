@@ -15,7 +15,8 @@ New to FNBL? Read the [user manual](docs/UserManual.md).
 
 ## Names and Locations
 
-Two separate use cases for the same folder, switched in the toolbar. The folder and the selection stay the same.
+Two use cases for the same folder, switched in the toolbar. The folder and the selection stay the same. The third mode
+*Names and Locations* does both in one step, see [below](#both-in-one-step).
 
 | | Names | Locations |
 |---|---|---|
@@ -28,8 +29,20 @@ Two separate use cases for the same folder, switched in the toolbar. The folder 
 
 **Templates**: each mode has its own prompt templates. Choose the active one in the toolbar, edit them in the settings.
 
-A **hint** gives the LLM a direction for a single row. To use it for several rows, drag the small square at its corner up
+The headers of the table contain **filters**, in both modes: type a part of the name into *Filename* (*Ctrl+F*), and
+tick the types to show in *Type*. Hidden files are never selected.
+
+A **hint** gives the LLM a direction for a single row. Press Enter in it to get the suggestion. To use it for several rows, drag the small square at its corner up
 or down. Hints already there are replaced.
+
+## Both in one step
+
+*Names and Locations* suggests a name and a location for each file. **Accept** renames and moves the file in one step,
+and *Undo* takes back both. If there is only a usable name or only a usable location, *Accept* does only this. Folders
+are only moved.
+
+It uses the active templates of both modes, and a hint of its own, which only counts for the location. The LLM is asked at least twice
+per file: first for the locations of all files, then for their names.
 
 ## How Names works
 
@@ -77,20 +90,27 @@ is removed. If anything fails, the source stays where it is. *Undo* works the sa
 
 The LLM can only answer with folders which exist, or with "no suitable folder".
 
-**Keep folder** on a suggestion recreates the folder of the file below the suggested location, so files which belong
-together stay together: `Inbox/ProjectX/report.pdf` goes to `Clients/Acme/ProjectX/report.pdf`. The folder is created
-if it is missing. For a selected row the flag counts for all selected rows. This is the only case in which FNBL
-creates folders.
-
 The subfolders of a target are read once when adding it, and remembered in `~/.fnbl-application/structures`. After
 creating, renaming or deleting folders, use the refresh button of the target, or *Refresh All*, in the *Targets* dialog.
 
 **Levels** limits per target how deep the LLM looks: 5 levels of subfolders by default, so it does not get lost in deep
 folders like unpacked software. Changing it needs no refresh. You can still choose a deeper folder yourself.
 
+**Folders to ignore** in the settings is a list of names which are never offered to the LLM, including their subfolders,
+in all targets: technical ones like `node_modules`, `cache`, `logs` or `debug` by default. Upper and lower case do not
+matter, and `*` stands for any characters. Changing it needs no refresh. Hidden folders starting with `.` or `$` are
+always skipped.
+
 Structures with more than 600 folders do not fit into one request. They are walked top-down: first the upper
 levels, then the subfolders of the chosen folder. This takes additional requests per file. Folders matching the hint
 are offered first, wherever they are; they get up to a quarter of the list.
+
+The status bar shows what Ollama reports about the last suggestions: tokens read and written, tokens per second, and the
+time. The log contains it for every request.
+
+Ollama does not process the start of a prompt again if it is the same as in the previous request. So the folders are sent
+first, and everything about the file afterwards. Keep `{structure}` before the other placeholders in your own templates to
+profit from it. FNBL asks Ollama to keep the model loaded for 30 minutes.
 
 Both limits are in the settings: the **folders** per request, and the **tokens** (the context size `num_ctx`, 65536 by
 default). FNBL sends the context size with every request, so the one configured in Ollama does not matter. It only asks
@@ -143,7 +163,7 @@ fnbl-application -f document.pdf --move   # move the file as well
 
 Settings, targets and the log (including all renames and moves, and the prompts and answers of the LLM) are in `~/.fnbl-application`.
 
-Add `--hint "client Acme"` to give a direction, and `--keep-folder` to keep the folder of the file.
+Add `--hint "client Acme"` to give a direction.
 
 ## Test
 
@@ -197,3 +217,5 @@ is missing there, or if its license requires the GPL.
 
 ## Models tested
 * qwen3-vl:4b-instruct-q8_0
+* qwen3-vl:30b-a3b-instruct
+* qwen3-vl:2b-instruct-q8_0

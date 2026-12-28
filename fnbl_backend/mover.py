@@ -26,13 +26,6 @@ def sha256(path: Path) -> str:
         return hashlib.file_digest(file, "sha256").hexdigest()
 
 
-def kept_folder(source: Path, folder: Path) -> str:
-    """The name of the folder to recreate below `folder` when keeping the folder of
-    `source`. Empty if there is nothing to recreate."""
-    name = source.parent.name
-    return "" if name.lower() == folder.name.lower() else name
-
-
 def patiently(action: Callable[[], object], seconds: float = 3):
     """Repeat `action` while Windows refuses it: virus scanners and the search index
     open new files and folders for a moment."""
@@ -46,34 +39,16 @@ def patiently(action: Callable[[], object], seconds: float = 3):
             time.sleep(0.05)
 
 
-def move_file(source: Path, folder: Path, subfolder: str = "") -> Path:
+def move_file(source: Path, folder: Path, name: str = "") -> Path:
     """Move `source` into the existing `folder` and return the new path.
 
-    With `subfolder` it goes into this folder below, which is created if missing.
+    With `name` it is renamed in the same step.
     """
     if not source.is_file():
         raise FileNotFoundError(f"File not found: {source}")
     if not folder.is_dir():
         raise NotADirectoryError(f"Folder not found: {folder}")
-    if not subfolder:
-        return _safe_move(source, folder / source.name, rename=True)
-
-    target = folder / subfolder
-    created = not target.is_dir()
-    target.mkdir(exist_ok=True)
-    try:
-        return _safe_move(source, target / source.name, rename=True)
-    except BaseException:
-        if created:
-            remove_if_empty(target)
-        raise
-
-
-def remove_if_empty(folder: Path):
-    try:
-        folder.rmdir()  # never removes a folder with content
-    except OSError as error:
-        logger.info("Folder %s stays: %s", folder, error)
+    return _safe_move(source, folder / (name or source.name), rename=True)
 
 
 def undo_move(original: Path, current: Path) -> Path:

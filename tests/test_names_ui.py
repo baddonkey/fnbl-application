@@ -46,7 +46,6 @@ def test_switch_type_a_name_and_switch_back(ui, tmp_path):  # noqa: F811
 
     click(ui, visible(ui, "namesButton")[0])
     assert ui.table.mode == "names" and selection.hasSelection()
-    assert not visible(ui, "keepBox")
     fields = visible(ui, "nameField")
     assert len(fields) == 1 and fields[0].property("text") == "alpha.txt"  # not for the folder
 
@@ -112,7 +111,8 @@ def test_add_a_name_template_in_the_settings(ui):  # noqa: F811
     assert combo.property("displayText") == "Default"  # still locations
     ui.backend.setMode("names")
     QTest.qWait(100)
-    assert combo.property("displayText") == "inv"
+    boxes = visible(ui, "activeTemplate")  # each mode has its own
+    assert [box.property("displayText") for box in boxes] == ["inv"]
 
 
 def test_change_the_limits_in_the_settings(ui):  # noqa: F811
@@ -178,7 +178,7 @@ def release(ui, position):
 
 
 def hints(ui):
-    return [ui.table.data(ui.table.index(row, 1)) for row in range(ui.table.rowCount())]
+    return [ui.table.data(ui.table.index(row, 2)) for row in range(ui.table.rowCount())]
 
 
 def test_drag_a_hint_down_and_up(ui, tmp_path):  # noqa: F811

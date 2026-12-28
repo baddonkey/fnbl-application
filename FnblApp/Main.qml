@@ -10,6 +10,17 @@ Page {
     height: 700
 
     readonly property bool naming: tableModel.mode === "names"
+    readonly property bool both: tableModel.mode === "both"
+    readonly property bool narrow: width < (both ? 1400 : 1250) // not enough space in the toolbar
+
+    function accept(rows) {
+        if (both)
+            backend.accept(rows)
+        else if (naming)
+            backend.rename(rows)
+        else
+            backend.move(rows)
+    }
 
     function selectedRows() {
         return tableView.selectionModel.selectedRows(0).map(index => index.row)
@@ -19,91 +30,110 @@ Page {
         RowLayout {
             anchors.fill: parent
 
-            ToolButton {
-                icon.color: palette.buttonText
-                icon.source: "icons/folder-open.svg"
-                text: qsTr("Open Folder")
-                onClicked: folderDialog.open()
-                ToolTip.visible: hovered
-                ToolTip.text: qsTr("Open the top folder to browse for files")
-            }
-
-            ToolSeparator {}
-
-            // The two use cases. Folder and selection stay the same when switching.
-            ModeButton {
-                objectName: "namesButton"
-                text: qsTr("Names")
-                mode: "names"
-                ToolTip.text: qsTr("Give files better names")
-            }
-
-            ModeButton {
-                objectName: "locationsButton"
-                text: qsTr("Locations")
-                mode: "locations"
-                ToolTip.text: qsTr("Move files and folders to better locations")
-            }
-
-            ComboBox {
-                objectName: "activeTemplate"
-                Layout.preferredWidth: 150
-                readonly property var templates: page.naming ? settings.namePrompts : settings.locationPrompts
-                readonly property string active: page.naming ? settings.namePrompt : settings.locationPrompt
-                model: templates.map(t => t.name)
-                function sync() { currentIndex = Math.max(0, templates.findIndex(t => t.name === active)) }
-                onModelChanged: sync()
-                onActiveChanged: sync()
-                Component.onCompleted: sync()
-                onActivated: index => settings.activatePrompt(tableModel.mode, templates[index].name)
-                ToolTip.visible: hovered
-                ToolTip.text: qsTr("Prompt template, edit it in the settings")
-            }
-
-            ToolButton {
-                visible: !page.naming
-                icon.color: palette.buttonText
-                icon.source: "icons/library.svg"
-                text: qsTr("Targets (%1)").arg(targetModel.count)
-                onClicked: targetsDialog.open()
-                ToolTip.visible: hovered
-                ToolTip.text: qsTr("Choose the main folders the files are moved to")
-            }
-
-            ToolSeparator {}
-
-            ToolButton {
-                icon.color: palette.buttonText
-                icon.source: "icons/cpu-ai.svg"
-                text: qsTr("Suggest Selected")
-                enabled: tableView.selectionModel.hasSelection
-                onClicked: backend.suggest(page.selectedRows())
-                ToolTip.visible: hovered
-                ToolTip.text: page.naming ? qsTr("Suggest a name for all selected files") : qsTr("Suggest a location for all selected files and folders")
-            }
-
-            ToolButton {
-                icon.color: palette.buttonText
-                icon.source: page.naming ? "icons/rename.svg" : "icons/folder-input.svg"
-                text: page.naming ? qsTr("Rename Selected") : qsTr("Move Selected")
-                enabled: tableView.selectionModel.hasSelection
-                onClicked: page.naming ? backend.rename(page.selectedRows()) : backend.move(page.selectedRows())
-                ToolTip.visible: hovered
-                ToolTip.text: page.naming ? qsTr("Give all selected files their new name") : qsTr("Move everything selected to its suggested location")
-            }
-
-            ToolButton {
-                icon.color: palette.buttonText
-                icon.source: "icons/undo.svg"
-                text: backend.undoText
-                enabled: backend.canUndo
-                onClicked: backend.undo()
-                ToolTip.visible: hovered
-                ToolTip.text: qsTr("Undo the last step, no matter in which mode")
-            }
-
-            Item {
+            // Settings and help stay visible, even if there is no space for the rest
+            RowLayout {
                 Layout.fillWidth: true
+                Layout.minimumWidth: 0
+                clip: true
+
+                ToolButton {
+                    icon.color: palette.buttonText
+                    icon.source: "icons/folder-open.svg"
+                    text: qsTr("Open Folder")
+                    onClicked: folderDialog.open()
+                    ToolTip.visible: hovered
+                    ToolTip.text: qsTr("Open the top folder to browse for files")
+                }
+
+                ToolSeparator {}
+
+                // The use cases. Folder and selection stay the same when switching.
+                ModeButton {
+                    objectName: "namesButton"
+                    text: qsTr("Names")
+                    mode: "names"
+                    ToolTip.text: qsTr("Give files better names")
+                }
+
+                ModeButton {
+                    objectName: "locationsButton"
+                    text: qsTr("Locations")
+                    mode: "locations"
+                    ToolTip.text: qsTr("Move files and folders to better locations")
+                }
+
+                ModeButton {
+                    objectName: "bothButton"
+                    text: qsTr("Names and Locations")
+                    mode: "both"
+                    ToolTip.text: qsTr("Give files a better name and a better location in one step")
+                }
+
+                TemplateBox {
+                    visible: page.naming || page.both
+                    mode: "names"
+                    label: qsTr("Names")
+                    templates: settings.namePrompts
+                    active: settings.namePrompt
+                    ToolTip.text: qsTr("Prompt template for names, edit it in the settings")
+                }
+
+                TemplateBox {
+                    visible: !page.naming
+                    mode: "locations"
+                    label: qsTr("Locations")
+                    templates: settings.locationPrompts
+                    active: settings.locationPrompt
+                    ToolTip.text: qsTr("Prompt template for locations, edit it in the settings")
+                }
+
+                ToolButton {
+                    visible: !page.naming
+                    icon.color: palette.buttonText
+                    icon.source: "icons/library.svg"
+                    text: qsTr("Targets (%1)").arg(targetModel.count)
+                    onClicked: targetsDialog.open()
+                    ToolTip.visible: hovered
+                    ToolTip.text: qsTr("Choose the main folders the files are moved to")
+                }
+
+                ToolSeparator {}
+
+                ToolButton {
+                    icon.color: palette.buttonText
+                    icon.source: "icons/cpu-ai.svg"
+                    text: page.narrow ? qsTr("Suggest") : qsTr("Suggest Selected")
+                    enabled: tableView.selectionModel.hasSelection
+                    onClicked: backend.suggest(page.selectedRows())
+                    ToolTip.visible: hovered
+                    ToolTip.text: page.both ? qsTr("Suggest a name and a location for everything selected")
+                        : page.naming ? qsTr("Suggest a name for all selected files") : qsTr("Suggest a location for all selected files and folders")
+                }
+
+                ToolButton {
+                    icon.color: palette.buttonText
+                    icon.source: page.naming ? "icons/rename.svg" : "icons/folder-input.svg"
+                    text: page.narrow ? qsTr("Accept") : page.both ? qsTr("Accept Selected") : page.naming ? qsTr("Rename Selected") : qsTr("Move Selected")
+                    enabled: tableView.selectionModel.hasSelection
+                    onClicked: page.accept(page.selectedRows())
+                    ToolTip.visible: hovered
+                    ToolTip.text: page.both ? qsTr("Rename and move everything selected as suggested")
+                        : page.naming ? qsTr("Give all selected files their new name") : qsTr("Move everything selected to its suggested location")
+                }
+
+                ToolButton {
+                    icon.color: palette.buttonText
+                    icon.source: "icons/undo.svg"
+                    text: page.narrow ? qsTr("Undo") : backend.undoText
+                    enabled: backend.canUndo
+                    onClicked: backend.undo()
+                    ToolTip.visible: hovered
+                    ToolTip.text: qsTr("%1: the last step, no matter in which mode").arg(backend.undoText)
+                }
+
+                Item {
+                    Layout.fillWidth: true
+                }
             }
 
             ToolButton {
@@ -157,10 +187,39 @@ Page {
         Label {
             anchors.fill: parent
             leftPadding: 10
+            rightPadding: footerInfo.width + 20
             verticalAlignment: Text.AlignVCenter
             elide: Text.ElideMiddle
             text: backend.message
             textFormat: Text.PlainText
+        }
+
+        Row {
+            id: footerInfo
+            anchors.right: parent.right
+            anchors.rightMargin: 10
+            anchors.verticalCenter: parent.verticalCenter
+            spacing: 24
+
+            Label {
+                objectName: "statisticsLabel"
+                visible: text !== ""
+                opacity: 0.7
+                text: backend.statistics
+                textFormat: Text.PlainText
+
+                HoverHandler {
+                    id: statisticsHover
+                }
+                ToolTip.visible: statisticsHover.hovered
+                ToolTip.text: qsTr("Reported by Ollama for the last suggestions. Tokens it still knows from the previous request count as well, which makes reading look faster.")
+            }
+
+            Label {
+                objectName: "shownLabel"
+                visible: filterField.text.trim() !== "" || tableModel.typesFiltered
+                text: qsTr("Filter: %1 of %2 shown").arg(tableModel.shownCount).arg(tableModel.totalCount)
+            }
         }
     }
 
@@ -218,6 +277,15 @@ Page {
                 Layout.fillWidth: true
                 elide: Text.ElideMiddle
                 text: backend.status
+                textFormat: Text.PlainText
+            }
+
+            Label {
+                Layout.fillWidth: true
+                visible: text !== ""
+                wrapMode: Text.Wrap
+                opacity: 0.7
+                text: backend.statistics
                 textFormat: Text.PlainText
             }
 
@@ -371,10 +439,132 @@ Page {
                 anchors.margins: 12
                 spacing: 0
 
-                HorizontalHeaderView {
+                Item {
                     Layout.fillWidth: true
-                    syncView: tableView
-                    clip: true
+                    Layout.preferredHeight: 38
+
+                    HorizontalHeaderView {
+                        anchors.fill: parent
+                        syncView: tableView
+                        rowHeightProvider: () => 38
+                        clip: true
+                    }
+
+                    // The filters lie above the header, as its cells are created anew
+                    // whenever the filters change
+                    TextField {
+                        id: filterField
+                        objectName: "filterField"
+                        x: 2
+                        y: 3
+                        width: tableView.filenameWidth - 4
+                        height: parent.height - 6
+                        rightPadding: clearFilter.visible ? clearFilter.width + 4 : 6
+                        placeholderText: qsTr("Filename (type to filter)")
+                        selectByMouse: true
+                        onTextChanged: {
+                            tableView.selectionAnchorRow = -1
+                            tableModel.setNameFilter(text)
+                        }
+                        Keys.onEscapePressed: clear()
+                        ToolTip.visible: hovered && !activeFocus
+                        ToolTip.text: qsTr("Type a part of the filename to show only these files (Ctrl+F). Esc shows all.")
+
+                        Shortcut {
+                            sequences: [StandardKey.Find]
+                            onActivated: {
+                                filterField.forceActiveFocus()
+                                filterField.selectAll()
+                            }
+                        }
+
+                        ToolButton {
+                            id: clearFilter
+                            objectName: "clearFilter"
+                            visible: filterField.text !== ""
+                            anchors.right: parent.right
+                            anchors.verticalCenter: parent.verticalCenter
+                            width: 24
+                            height: 24
+                            icon.source: "icons/x.svg"
+                            icon.color: palette.text
+                            icon.width: 14
+                            icon.height: 14
+                            onClicked: filterField.clear()
+                        }
+                    }
+
+                    Button {
+                        id: typeButton
+                        objectName: "typeButton"
+                        x: tableView.filenameWidth + 2
+                        y: 3
+                        width: tableView.typeWidth - 4
+                        height: parent.height - 6
+                        text: qsTr("Type") + " ▾"
+                        highlighted: tableModel.typesFiltered
+                        down: pressed || typePopup.visible
+                        onClicked: typePopup.open()
+                        ToolTip.visible: hovered && !typePopup.visible
+                        ToolTip.text: qsTr("Choose which types of files are shown")
+
+                        Popup {
+                            id: typePopup
+                            objectName: "typePopup"
+                            y: parent.height + 2
+                            padding: 8
+                            popupType: Popup.Item
+                            closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutsideParent
+                            background: Rectangle {
+                                color: palette.window
+                                border.color: palette.mid
+                            }
+
+                            contentItem: ColumnLayout {
+                                spacing: 4
+
+                                Button {
+                                    objectName: "allTypes"
+                                    Layout.fillWidth: true
+                                    text: qsTr("Show all types")
+                                    enabled: tableModel.typesFiltered
+                                    onClicked: {
+                                        tableView.selectionAnchorRow = -1
+                                        tableModel.showAllTypes()
+                                        typePopup.close()
+                                    }
+                                }
+
+                                ListView {
+                                    implicitWidth: 170
+                                    implicitHeight: Math.min(contentHeight, 340)
+                                    clip: true
+                                    boundsBehavior: Flickable.StopAtBounds
+                                    ScrollBar.vertical: ScrollBar {}
+                                    model: tableModel.types
+
+                                    delegate: CheckBox {
+                                        id: typeBox
+                                        required property var modelData
+                                        objectName: "typeBox"
+                                        width: ListView.view.width
+                                        text: qsTr("%1 (%2)").arg(modelData.name).arg(modelData.count)
+                                        checked: modelData.chosen
+                                        indicator: CheckIndicator {
+                                            box: typeBox
+                                            color: palette.text
+                                        }
+                                        onToggled: {
+                                            // later, as this check box is replaced by it
+                                            const name = modelData.name
+                                            tableView.selectionAnchorRow = -1
+                                            Qt.callLater(() => tableModel.toggleType(name))
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
                 }
 
                 TableView {
@@ -383,6 +573,9 @@ Page {
 
                     property int selectionAnchorRow: -1
                     readonly property int actionsWidth: 270
+                    readonly property int typeWidth: 80
+                    readonly property real textWidth: Math.max(200, width - actionsWidth - typeWidth)
+                    readonly property real filenameWidth: Math.round(textWidth * 0.28)
                     // The rows a hint is being dragged over
                     property int fillFrom: -1
                     property int fillTo: -1
@@ -402,10 +595,15 @@ Page {
                     ScrollBar.vertical: ScrollBar {}
 
                     columnWidthProvider: column => {
-                        const available = Math.max(200, width - actionsWidth)
-                        return [available * 0.28, available * 0.24, available * 0.48, actionsWidth][column]
+                        return [filenameWidth, typeWidth, textWidth * 0.24, textWidth * 0.48, actionsWidth][column]
                     }
                     onWidthChanged: forceLayout()
+
+                    // Name and location are side by side, or stacked if there is not enough space
+                    readonly property bool sideBySide: page.both && textWidth * 0.48 >= 560
+                    readonly property int rowHeight: page.both && !sideBySide ? 84 : 52
+                    rowHeightProvider: () => rowHeight
+                    onRowHeightChanged: forceLayout()
 
                     Keys.onPressed: event => {
                         if (event.matches(StandardKey.SelectAll)) {
@@ -447,37 +645,28 @@ Page {
                         required property string note
                         required property bool failed
                         required property bool movable
-                        required property bool keepFolder
-                        required property bool canKeepFolder
                         required property string hint
                         required property bool isFolder
                         required property string newName
                         required property string nameNote
                         required property bool nameFailed
                         required property bool renamable
+                        required property string fileType
 
                         readonly property color textColor: selected ? palette.highlightedText : palette.text
 
                         implicitWidth: 160
                         implicitHeight: 52
+                        readonly property real fieldMargin: (height - 36) / 2 // above and below fields and buttons
+                        readonly property bool halved: page.both && !isFolder && !tableView.sideBySide // name above location
                         color: selected ? palette.highlight : palette.base
 
                         TapHandler {
                             id: rowTapHandler
-                            enabled: cell.column === 0 || (cell.column === 2 && (!page.naming || cell.isFolder))
+                            enabled: cell.column <= 1 || (cell.column === 3 && (!page.naming || cell.isFolder))
 
-                            function onCheckBox(eventPoint) {
-                                return keepBox.visible && eventPoint.position.x >= keepBox.x
-                            }
-
-                            onTapped: eventPoint => {
-                                if (!onCheckBox(eventPoint))
-                                    tableView.selectRow(cell.row, point.modifiers)
-                            }
-                            onDoubleTapped: eventPoint => {
-                                if (!onCheckBox(eventPoint))
-                                    backend.openFile(cell.row)
-                            }
+                            onTapped: tableView.selectRow(cell.row, point.modifiers)
+                            onDoubleTapped: backend.openFile(cell.row)
                         }
 
                         HoverHandler {
@@ -485,8 +674,8 @@ Page {
                         }
 
                         ToolTip.delay: 600
-                        ToolTip.visible: hover.hovered && (column === 0 || column === 2) && !keepBox.hovered
-                        ToolTip.text: page.naming ? (column === 2 && nameNote ? newName + "\n" + nameNote : filename)
+                        ToolTip.visible: hover.hovered && (column === 0 || column === 3)
+                        ToolTip.text: page.naming ? (column === 3 && nameNote ? newName + "\n" + nameNote : filename)
                             : column === 0 || !note ? filename : location + "\n" + note
 
                         Rectangle {
@@ -531,7 +720,7 @@ Page {
                             Label {
                                 objectName: "openName"
                                 width: parent.width
-                                visible: !page.naming && cell.renamable
+                                visible: !page.naming && !page.both && cell.renamable
                                 elide: Text.ElideMiddle
                                 text: qsTr("Open new name: %1").arg(cell.newName)
                                 textFormat: Text.PlainText
@@ -540,13 +729,28 @@ Page {
                             }
                         }
 
-                        // Column 1: hint for the LLM
+                        // Column 1: type
+                        Label {
+                            visible: cell.column === 1
+                            anchors.fill: parent
+                            horizontalAlignment: Text.AlignHCenter
+                            verticalAlignment: Text.AlignVCenter
+                            elide: Text.ElideRight
+                            text: cell.fileType
+                            textFormat: Text.PlainText
+                            opacity: 0.8
+                            color: cell.textColor
+                        }
+
+                        // Column 2: hint for the LLM
                         TextField {
                             id: hintField
                             objectName: "hintField"
-                            visible: cell.column === 1 && !(page.naming && cell.isFolder)
+                            visible: cell.column === 2 && !(page.naming && cell.isFolder)
                             anchors.fill: parent
                             anchors.margins: 8
+                            anchors.topMargin: cell.fieldMargin
+                            anchors.bottomMargin: cell.fieldMargin
                             readonly property bool filling: tableView.fillFrom >= 0
                                 && cell.row >= Math.min(tableView.fillFrom, tableView.fillTo)
                                 && cell.row <= Math.max(tableView.fillFrom, tableView.fillTo)
@@ -579,10 +783,12 @@ Page {
                                 ToolTip.text: qsTr("Drag up or down to copy the hint to other rows")
                             }
 
-                            placeholderText: page.naming ? qsTr("optional, e.g. use the invoice number") : qsTr("optional, e.g. client Acme")
+                            placeholderText: page.both ? qsTr("optional, for the location, e.g. client Acme")
+                                : page.naming ? qsTr("optional, e.g. use the invoice number") : qsTr("optional, e.g. client Acme")
                             selectByMouse: true
                             maximumLength: 300
                             onTextEdited: tableModel.setHint(cell.row, text)
+                            onAccepted: backend.suggest([cell.row]) // Enter
 
                             // No binding: typing would break it, and the cells get reused
                             Component.onCompleted: show()
@@ -599,14 +805,14 @@ Page {
                             }
                         }
 
-                        // Column 2, names: the new name, also without a suggestion
+                        // Column 3, names: the new name, also without a suggestion
                         ColumnLayout {
-                            visible: cell.column === 2 && page.naming && !cell.isFolder
+                            visible: cell.column === 3 && (page.naming || page.both) && !cell.isFolder
                             anchors.fill: parent
                             anchors.leftMargin: 8
-                            anchors.rightMargin: 8
+                            anchors.rightMargin: tableView.sideBySide ? cell.width / 2 + 4 : 8
                             anchors.topMargin: 3
-                            anchors.bottomMargin: 3
+                            anchors.bottomMargin: cell.halved ? cell.height / 2 : 3
                             spacing: 0
 
                             TextField {
@@ -646,14 +852,14 @@ Page {
                             }
                         }
 
-                        // Column 2, locations: suggested location and the reason
+                        // Column 3, locations: suggested location and the reason
                         ColumnLayout {
-                            visible: cell.column === 2 && !page.naming
+                            visible: cell.column === 3 && !page.naming
                             anchors.fill: parent
-                            anchors.leftMargin: 10
-                            anchors.rightMargin: keepBox.visible ? keepBox.width + 16 : 10
-                            anchors.topMargin: 6
-                            anchors.bottomMargin: 6
+                            anchors.leftMargin: tableView.sideBySide ? cell.width / 2 + 10 : 10
+                            anchors.rightMargin: 10
+                            anchors.topMargin: cell.halved ? cell.height / 2 + 3 : cell.fieldMargin - 2
+                            anchors.bottomMargin: cell.halved ? 6 : cell.fieldMargin - 2
                             spacing: 0
 
                             Label {
@@ -678,51 +884,13 @@ Page {
                             }
                         }
 
-                        CheckBox {
-                            id: keepBox
-                            objectName: "keepBox"
-                            visible: cell.column === 2 && !page.naming && cell.canKeepFolder
-                            anchors.right: parent.right
-                            anchors.rightMargin: 8
-                            anchors.verticalCenter: parent.verticalCenter
-                            text: qsTr("Keep folder")
-                            palette.windowText: cell.textColor
-                            checked: cell.keepFolder
-
-                            // The one of the style is filled even if it is not checked
-                            indicator: Rectangle {
-                                x: keepBox.leftPadding
-                                anchors.verticalCenter: parent.verticalCenter
-                                implicitWidth: 15
-                                implicitHeight: 15
-                                radius: 3
-                                color: "transparent"
-                                border.color: cell.textColor
-
-                                Text {
-                                    anchors.centerIn: parent
-                                    visible: keepBox.checked
-                                    text: "✓"
-                                    font.pixelSize: 13
-                                    font.bold: true
-                                    color: cell.textColor
-                                }
-                            }
-
-                            onToggled: {
-                                // for a selected row it counts for the whole selection
-                                backend.keepFolder(cell.selected ? page.selectedRows() : [cell.row], checked)
-                                checked = Qt.binding(() => cell.keepFolder)
-                            }
-                            ToolTip.visible: hovered
-                            ToolTip.text: qsTr("Move the file into a folder with the same name as its current one, below the suggested location")
-                        }
-
-                        // Column 3: actions
+                        // Column 4: actions
                         RowLayout {
-                            visible: cell.column === 3 && !(page.naming && cell.isFolder)
+                            visible: cell.column === 4 && !(page.naming && cell.isFolder)
                             anchors.fill: parent
                             anchors.margins: 8
+                            anchors.topMargin: cell.fieldMargin
+                            anchors.bottomMargin: cell.fieldMargin
 
                             ToolButton {
                                 Layout.preferredWidth: 32
@@ -731,7 +899,8 @@ Page {
                                 icon.color: cell.textColor
                                 icon.width: 18
                                 icon.height: 18
-                                enabled: page.naming ? cell.renamable || cell.nameNote !== "" : cell.location !== ""
+                                enabled: ((page.naming || page.both) && (cell.renamable || cell.nameNote !== ""))
+                                    || (!page.naming && cell.location !== "")
                                 opacity: enabled ? 1 : 0.4
                                 onClicked: backend.discard(cell.row)
                                 ToolTip.visible: hovered
@@ -746,11 +915,11 @@ Page {
                             }
 
                             ActionButton {
-                                text: page.naming ? qsTr("Rename") : qsTr("Move")
+                                text: page.both ? qsTr("Accept") : page.naming ? qsTr("Rename") : qsTr("Move")
                                 tint: "#2e7d32"
                                 light: "#e8f5e9"
-                                enabled: page.naming ? cell.renamable : cell.movable
-                                onClicked: page.naming ? backend.rename([cell.row]) : backend.move([cell.row])
+                                enabled: page.both ? cell.renamable || cell.movable : page.naming ? cell.renamable : cell.movable
+                                onClicked: page.accept([cell.row])
                             }
 
                             ToolButton {
@@ -807,10 +976,11 @@ Page {
         onPressed: mouse => {
             // the handle reaches over the corner of its field, but not over its cell
             const cell = cellAt(mouse.x, mouse.y)
-            const item = cell.x === 1 ? table.itemAtCell(cell) : null
+            const item = cell.x === 2 ? table.itemAtCell(cell) : null
             const p = item ? mapToItem(item, mouse.x, mouse.y) : null
             if (!item || item.hint === "" || (page.naming && item.isFolder)
-                    || p.x < item.width - 20 || p.y < item.height - 20) {
+                    || p.x < item.width - 20 || p.y < item.height - item.fieldMargin - 12
+                    || p.y > item.height - item.fieldMargin + 8) {
                 mouse.accepted = false // for the table below
                 return
             }
@@ -838,6 +1008,53 @@ Page {
                 fillArea.update()
             }
         }
+    }
+
+    // The one of the style is filled even if it is not checked
+    component CheckIndicator: Item {
+        id: checkIndicator
+        required property CheckBox box
+        property color color
+
+        x: box.leftPadding
+        anchors.verticalCenter: parent ? parent.verticalCenter : undefined
+        implicitWidth: 15
+        implicitHeight: 15
+
+        Rectangle {
+            anchors.fill: parent
+            radius: 3
+            color: "transparent"
+            border.color: checkIndicator.color
+        }
+
+        Text {
+            anchors.centerIn: parent
+            visible: checkIndicator.box.checked
+            text: "✓"
+            font.pixelSize: 13
+            font.bold: true
+            color: checkIndicator.color
+        }
+    }
+
+    component TemplateBox: ComboBox {
+        required property string mode
+        required property var templates
+        required property string active
+
+        objectName: "activeTemplate"
+        // Two of them are shown side by side
+        property string label
+        displayText: page.both ? label + ": " + currentText : currentText
+        Layout.preferredWidth: page.both ? 135 : 150
+        model: templates.map(t => t.name)
+        function sync() { currentIndex = Math.max(0, templates.findIndex(t => t.name === active)) }
+        onModelChanged: sync()
+        onActiveChanged: sync()
+        Component.onCompleted: sync()
+        onActivated: index => settings.activatePrompt(mode, templates[index].name)
+        ToolTip.visible: hovered
     }
 
     component ModeButton: ToolButton {

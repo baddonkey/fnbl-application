@@ -8,13 +8,12 @@ from PySide6.QtGui import QDesktopServices
 from fnbl_backend.file_table import FileItem, FileTableModel
 from fnbl_backend.locator import Suggestion
 from fnbl_backend.move_worker import MoveWorker, RenameWorker
-from fnbl_backend.mover import remove_if_empty
 from fnbl_backend.namer import clean_filename
-from fnbl_backend.prompts import LOCATIONS, NAMES
+from fnbl_backend.prompts import BOTH, LOCATIONS, NAMES
 from fnbl_backend.scan_worker import ScanWorker
 from fnbl_backend.settings import Settings
 from fnbl_backend.structure import Target
-from fnbl_backend.suggest import LocationWorker, NameWorker, SuggestWorker
+from fnbl_backend.suggest import BothWorker, LocationWorker, NameWorker, SuggestWorker
 from fnbl_backend.target_model import TargetModel
 from fnbl_backend.treemodel import TreeModel
 
@@ -36,6 +35,7 @@ class Backend(QObject):
     runningChanged = Signal()
     progressChanged = Signal()
     statusChanged = Signal()
+    statisticsChanged = Signal()
     canUndoChanged = Signal()
     targetsMissing = Signal()
 
@@ -57,10 +57,10 @@ class Backend(QObject):
         self._history: list[Batch] = []  # of both modes, to be undone in reverse order
         self._done: list[tuple[Path, Path]] = []  # results of the running move or undo
         self._problems: list[tuple[Path, str]] = []
-        self._created: set[Path] = set()  # folders created by moves
         self._message = ""
         self._progress = 0
         self._status = ""
+        self._statistics = ""
         targets.added.connect(lambda target: self._refresh([target]))
 
     # -- the folder structure of the targets
@@ -112,14 +112,24 @@ class Backend(QObject):
     def status(self) -> str:
         return self._status
 
+    @Property(str, notify=statisticsChanged)
+    def statistics(self) -> str:
+        """What Ollama reported, empty if the current or last action did not use it."""
+        return self._statistics
+
+    @Slot(str)
+    def _set_statistics(self, statistics: str):
+        self._statistics = statistics
+        self.statisticsChanged.emit()
+
     @Property(bool, notify=canUndoChanged)
     def canUndo(self) -> bool:
         return bool(self._history)
 
     @Property(str, notify=canUndoChanged)
     def undoText(self) -> str:
-        renamed = self._history and self._history[-1].mode == NAMES
-        return "Undo Rename" if renamed else "Undo Move"
+        mode = self._history[-1].mode if self._history else LOCATIONS
+        return {NAMES: "Undo Rename", LOCATIONS: "Undo Move", BOTH: "Undo Rename and Move"}[mode]
 
     def _set_message(self, message: str):
         self._message = message
@@ -208,11 +218,10 @@ class Backend(QObject):
     @Slot(int)
     def discard(self, row: int):
         """Discard the suggestion of the current mode only."""
-        if self._table.mode == NAMES:
+        if self._table.mode != LOCATIONS:
             self._table.set_name(row)
-        else:
+        if self._table.mode != NAMES:
             self._table.set_suggestion(row)
-            self._table.set_keep_folder(row, False)
 
     # -- suggesting and accepting a name
 
@@ -287,19 +296,25 @@ class Backend(QObject):
         if not self._targets.targets:
             self.targetsMissing.emit()
             return
-        files = [(item.path, item.hint) for item in items]
+        both = self._table.mode == BOTH
+        files = [(item.path, item.both_hint if both else item.hint) for item in items]
         if not files:
             self._set_message("Select one or more files or folders first")
             return
 
-        worker = LocationWorker(
-            files,
-            *self._llm(LOCATIONS),
-            targets=self._targets.targets,
-            cache=self._targets.cache,
-            folder_limit=self._settings.folderLimit,
-            parent=self,
-        )
+        options = {
+            "targets": self._targets.targets,
+            "cache": self._targets.cache,
+            "folder_limit": self._settings.folderLimit,
+            "parent": self,
+        }
+        if both:
+            prompt = self._settings.prompt_text(NAMES)
+            worker = BothWorker(files, *self._llm(LOCATIONS), name_prompt=prompt, **options)
+            worker.named.connect(self._name_suggested)
+            worker.naming_failed.connect(self._name_failed)
+        else:
+            worker = LocationWorker(files, *self._llm(LOCATIONS), **options)
         worker.suggested.connect(self._suggested)
         worker.failed.connect(self._failed)
         self._start(worker, self._suggest_finished)
@@ -368,12 +383,6 @@ class Backend(QObject):
         targets = self._targets.targets
         return QUrl.fromLocalFile(str(targets[0].path)) if targets else QUrl()
 
-    @Slot("QVariantList", bool)
-    def keepFolder(self, rows, keep: bool):
-        """Whether to recreate the folder of the files below their suggested location."""
-        for row in rows:
-            self._table.set_keep_folder(int(row), keep)
-
     # -- moving
 
     @Slot("QVariantList")
@@ -385,14 +394,48 @@ class Backend(QObject):
         if not items:
             self._set_message("Nothing to move. Let the system suggest a location first.")
             return
+        jobs = [(item.path, item.destination, "") for item in items]
+        self._start_moves(jobs, self._move_finished)
+
+    @Slot("QVariantList")
+    def accept(self, rows):
+        """Rename and move in one step. If only one of them is suggested, do only this."""
+        if self._worker is not None:
+            return
+        jobs, invalid = [], False
+        for row in sorted({int(row) for row in rows}):
+            item = self._table.item_at(row)
+            if not item:
+                continue
+            name = ""
+            if item.renamable:
+                try:
+                    name = clean_filename(item.new_name, item.path)
+                except ValueError as error:
+                    self._table.set_name(row, item.new_name, str(error), failed=True)
+                    invalid = True
+                    continue
+                if name == item.path.name:
+                    name = ""
+            if item.movable:
+                jobs.append((item.path, item.destination, name))
+            elif name:
+                jobs.append((item.path, None, name))
+        if not jobs:
+            self._set_message(
+                "Nothing accepted. Correct the name first."
+                if invalid
+                else "Nothing to accept. Let the system suggest something first."
+            )
+            return
+        self._start_moves(jobs, self._accept_finished)
+
+    def _start_moves(self, jobs: list[tuple], finished):
         targets = self._targets.targets
-        if any(t.path.is_relative_to(item.path) for item in items for t in targets):
+        if any(t.path.is_relative_to(job[0]) for job in jobs for t in targets):
             self._set_message("A folder which contains a target cannot be moved")
             return
-        folders = {item.destination / item.subfolder for item in items if item.subfolder}
-        self._created |= {folder for folder in folders if not folder.exists()}
-        jobs = [(item.path, item.destination, item.subfolder) for item in items]
-        self._start_moving(MoveWorker(jobs, self._targets.cache, parent=self), self._move_finished)
+        self._start_moving(MoveWorker(jobs, self._targets.cache, parent=self), finished)
 
     @Slot()
     def undo(self):
@@ -437,38 +480,40 @@ class Backend(QObject):
 
     @Slot()
     def _move_finished(self):
-        for source, _ in self._done:
+        self._finish_moves(LOCATIONS, "moved and verified")
+
+    @Slot()
+    def _accept_finished(self):
+        self._finish_moves(BOTH, "accepted")
+
+    def _finish_moves(self, mode: str, verb: str):
+        for source, new in self._done:
             row = self._table.row_of(source)
-            if row >= 0:
+            if new.parent == source.parent:
+                self._table.renamed(source, new, f"Renamed, before: {source.name}")
+            elif row >= 0:
                 self._table.remove(row)
         for source, message in self._problems:
             row = self._table.row_of(source)
             item = self._table.item_at(row)
-            if item:
+            if item and item.destination:
                 self._table.set_suggestion(
                     row, item.destination, item.location, f"Not moved: {message}", failed=True
                 )
-        for folder in {moved.parent for _, moved in self._done} & self._created:
-            self._targets.cache.add_folder(folder)
+            elif item:
+                self._table.set_name(row, item.new_name, f"Not renamed: {message}", failed=True)
         self._structure_moved()
-        self._remember(LOCATIONS)
-        self._report("moved and verified")
+        self._remember(mode)
+        self._report(verb)
         self._release_worker()
 
     @Slot()
     def _undo_finished(self):
         batch = self._history.pop()
         undone = {original for original, _ in self._done}
-        if batch.mode == NAMES:
-            for original, current in reversed(batch.pairs):
-                if original in undone:
-                    self._table.renamed(current, original)
-        # take back folders which were created by the move
-        for folder in self._created & {pair[1].parent for pair in batch.pairs if pair[0] in undone}:
-            remove_if_empty(folder)
-            if not folder.exists():
-                self._created.discard(folder)
-                self._targets.cache.remove_folder(folder)
+        for original, current in reversed(batch.pairs):
+            if original in undone and original.parent == current.parent:  # only renamed
+                self._table.renamed(current, original)
         remaining = [pair for pair in batch.pairs if pair[0] not in undone]
         # If nothing worked, drop the batch, or it would block the older ones.
         if remaining and (undone or self._worker.cancelled):
@@ -477,7 +522,8 @@ class Backend(QObject):
         if self._problems:
             self._set_message(f"{len(undone)} undone, failed: {self._problems[0][1]}")
         else:
-            self._set_message(f"{len(undone)} item(s) {'renamed' if batch.mode == NAMES else 'moved'} back")
+            verb = {NAMES: "renamed back", LOCATIONS: "moved back", BOTH: "restored"}[batch.mode]
+            self._set_message(f"{len(undone)} item(s) {verb}")
         self.canUndoChanged.emit()
         self._structure_moved()
         self._reload_files()
@@ -498,6 +544,9 @@ class Backend(QObject):
         worker.statusChanged.connect(self._set_status)
         worker.progressChanged.connect(self._set_progress)
         worker.finished.connect(finished)
+        self._set_statistics("")  # those of the last suggestions do not belong to this
+        if isinstance(worker, SuggestWorker):
+            worker.statisticsChanged.connect(self._set_statistics)
         self._set_progress(0)
         self._set_status("Starting ...")
         self.runningChanged.emit()

@@ -15,7 +15,7 @@ You decide about every suggestion. Nothing is renamed or moved before you click 
 3. [Better names](#3-better-names)
 4. [Better locations](#4-better-locations)
 5. [Hints](#5-hints)
-6. [Names first, then locations](#6-names-first-then-locations)
+6. [Names and locations](#6-names-and-locations)
 7. [Undo](#7-undo)
 8. [Targets](#8-targets)
 9. [Settings and templates](#9-settings-and-templates)
@@ -45,7 +45,7 @@ Your documents are sent to the Ollama address in the settings, and nowhere else.
 | | | |
 |---|---|---|
 | 1 | **Open Folder** | Chooses the folder to work on |
-| 2 | **Names / Locations** | Switches between renaming and moving. Folder and selection stay the same |
+| 2 | **Names / Locations / Names and Locations** | Switches between renaming, moving, and both in one step. Folder and selection stay the same |
 | 3 | **Template** | The instructions for the LLM, see [Settings and templates](#9-settings-and-templates) |
 | 4 | **Targets** | The main folders of your filing structure. Only in *Locations* |
 | 5 | **Suggest / Move Selected** | Work on all selected rows. In *Names* it is *Rename Selected* |
@@ -56,10 +56,19 @@ Your documents are sent to the Ollama address in the settings, and nowhere else.
 | 10 | **Hint** | Tells the LLM something it cannot know, see [Hints](#5-hints) |
 | 11 | **Suggestion** | The better name or location, with a reason for locations |
 | 12 | **Actions** | Work on this row only |
-| 13 | **Status bar** | The result of the last action |
+| 13 | **Status bar** | The result of the last action, and on the right how many tokens Ollama read and wrote for the last suggestions, how fast, and how long it took |
 
 **Selecting several rows:** click a filename, then hold *Ctrl* to add single rows, or *Shift* to select everything in
 between. *Ctrl+A* selects all rows.
+
+**Showing only some files:** the headers of the table contain two filters, which also work together.
+
+* **Filename**: type a part of the name, for example `invoice`. *Ctrl+F* jumps there, *Esc* shows all names again.
+* **Type**: click it and tick one or more types, for example *PDF* and *PNG*. *Show all types* removes the ticks.
+
+The status bar shows how many files are visible. Hidden files keep their hints and suggestions, but are never selected.
+So *Ctrl+A* followed by *Suggest Selected* only works on what you see. The filters stay when you open another folder or
+switch between *Names* and *Locations*.
 
 **New files do not show up?** Press *F5* to read the folder again.
 
@@ -116,15 +125,6 @@ Folders are listed above the files and can be moved with everything in them. The
 in the folder, not their content. If the new location already has a folder with the same name, the moved one becomes
 `name (1)`; the two are not merged.
 
-### Keep folder
-
-Tick **Keep folder** if a file should take its current folder along. In the picture, the first two files go to a folder
-*Project Alpha* below *Projects*, the last one directly to *Projects*.
-
-![Keep folder](manual/keep-folder.png)
-
-The folder is created if it does not exist. If you tick the box in a selected row, it counts for all selected rows.
-
 ### Is moving safe?
 
 Yes. FNBL moves every file in three steps, also those in a folder:
@@ -146,7 +146,7 @@ A hint tells the LLM what it cannot know from the document. It is more important
 | use the invoice number | client Sample AG |
 | write the title in English | private, not business |
 
-Type the hint **before** you click *Suggest*. Names and Locations have separate hints.
+Type the hint and press **Enter** to get a suggestion for this row, or click *Suggest* afterwards. *Names*, *Locations* and *Names and Locations* have separate hints.
 
 **Copy a hint to other rows:** drag the small blue square at the corner of the hint up or down. The rows with a blue frame
 get the hint when you release the mouse. Hints which are already there are replaced.
@@ -155,9 +155,19 @@ get the hint when you release the mouse. Hints which are already there are repla
 
 Hints and suggestions which you have not accepted are lost when you open another folder or close FNBL.
 
-## 6. Names first, then locations
+## 6. Names and locations
 
-Renaming and moving are two separate steps. If a file needs both:
+If a file needs a better name and a better location, click **Names and Locations** at the top.
+
+1. Click *Suggest* in a row, or select several and click *Suggest Selected*. The LLM first chooses the locations of all
+   files, and then their names.
+2. Check both. You can change the name in the field, and choose another folder with the folder button.
+3. Click *Accept*. The file is renamed and moved in one step, and *Undo* takes back both.
+
+If there is only a new name or only a new location, *Accept* does just this. Folders are moved, but not renamed. The hint
+only counts for the location, use *Names* to give one for the name. The toolbar shows the templates of both.
+
+You can also do it in two separate steps:
 
 1. Suggest and accept the new names in **Names**.
 2. Switch to **Locations**. The same folder and the same rows are still selected.
@@ -195,13 +205,16 @@ A target is the main folder of a filing structure, for example one for the offic
 
 ## 9. Settings and templates
 
-The tab *General* contains the address of Ollama, the model, and two limits:
+The tab *General* contains the address of Ollama, the model, and what the LLM gets:
 
 * **Maximum number of folders per request**: how many folders the LLM can choose from at once. If your targets have
   more, FNBL offers the upper levels first, and then the subfolders of the chosen folder. Folders matching your hint
   come first. A higher number needs fewer requests, but small models choose less reliably from long lists.
 * **Maximum number of tokens**: how much the LLM can read at once. FNBL only uses as many as needed, and offers fewer
   folders if they do not fit. Choose a lower number if the computer running Ollama has too little memory.
+* **Folders to ignore**: names of folders which the LLM never suggests, including their subfolders, such as
+  `node_modules`, `cache` or `logs`. Separate them by commas. `*` stands for any characters, upper and lower case do not
+  matter. You can still choose such a folder yourself.
 
 A template contains the instructions for the LLM. *Names* and *Locations* have their own templates, each with its own tab
 in the settings. Choose the one to use in the toolbar.
@@ -238,7 +251,7 @@ If a file cannot be read this way, the LLM only gets its filename. A hint is esp
 | **Ollama: model ... not found** | Check the name of the model in the settings, or install it with `ollama pull` |
 | The first suggestion takes long | Ollama has to load the model first. The following ones are faster |
 | Bad locations | Add descriptions to the targets, give a hint, or choose fewer levels |
-| A folder is never suggested | Refresh the target in *Targets*, choose more levels, or use a word of its name as the hint |
+| A folder is never suggested | Refresh the target in *Targets*, choose more levels, check the *Folders to ignore* in the settings, or use a word of its name as the hint |
 | Names are too long, or have the wrong format | Change the template for names |
 | **Target "..." is not available** | Connect the drive or network, then try again |
 | **The folder is in use** | Close the files of this folder in other programs, then move it again |

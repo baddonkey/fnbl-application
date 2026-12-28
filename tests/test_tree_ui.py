@@ -108,42 +108,6 @@ def find_items(item, name):
     return found
 
 
-def test_keep_folder_applies_to_the_selection(ui, tmp_path):
-    source, target = tmp_path / "source" / "beta", tmp_path / "target"
-    target.mkdir()
-    for name in ("x.txt", "y.txt"):
-        (source / name).touch()
-    ui.click(2, 100)
-    assert ui.files == ["beta.txt", "x.txt", "y.txt"]
-    for name in ui.files:
-        ui.backend._suggested(source / name, Suggestion(Folder("T", target), "r"))
-
-    table_view = ui.view.rootObject().findChild(QQuickItem, "tableView")
-
-    def click(item, x, y, modifiers=Qt.NoModifier):
-        pos = item.mapToScene(QPointF(x, y))
-        QTest.mouseClick(ui.view, Qt.LeftButton, modifiers, QPoint(int(pos.x()), int(pos.y())))
-        QTest.qWait(600)
-
-    def kept():
-        return [ui.table.item_at(row).keep_folder for row in range(3)]
-
-    def box(row):
-        boxes = [b for b in find_items(table_view, "keepBox") if b.isVisible()]
-        return sorted(boxes, key=lambda b: b.mapToScene(QPointF()).y())[row]
-
-    click(table_view, 40, 20)
-    click(table_view, 40, 20 + 53, Qt.ControlModifier)
-    click(box(0), 10, 10)
-    assert kept() == [True, True, False]
-    click(box(2), 10, 10)  # not selected: only this row
-    assert kept() == [True, True, True]
-    click(box(1), 10, 10)  # the selection is still there
-    assert kept() == [False, False, True]
-    assert [b.property("checked") for b in (box(0), box(1), box(2))] == kept()
-    ui.view.grabWindow().save(str(tmp_path / "keep.png"))
-
-
 def test_typing_a_hint(ui, tmp_path):
     for name in ("x.txt", "y.txt"):
         (tmp_path / "source" / "beta" / name).touch()

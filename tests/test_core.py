@@ -31,6 +31,10 @@ class FakeClient:
         return SimpleNamespace(message=SimpleNamespace(content=content))
 
 
+def sent(request) -> str:
+    return "".join(message["content"] for message in request["messages"])
+
+
 def make_target(root: Path, name: str, *folders: str, description="") -> Target:
     for folder in folders:
         (root / name / folder).mkdir(parents=True)
@@ -65,7 +69,7 @@ def test_llm_gets_structure_of_all_targets(tmp_path):
 
     assert suggestion.folder.path == tmp_path / "Private" / "Tax" / "2024"
     assert len(client.requests) == 1
-    prompt = client.requests[0]["messages"][0]["content"]
+    prompt = sent(client.requests[0])
     for expected in ("my own papers", "- Private/Tax/2024", "- Company/Invoices", "doc.pdf", "hello"):
         assert expected in prompt
 
@@ -74,7 +78,7 @@ def test_prompt_and_answer_are_logged(tmp_path, caplog):
     caplog.set_level("INFO", logger="fnbl_backend.llm")
     client = FakeClient("A/b")
     suggest(client, [make_target(tmp_path, "A", "b")])
-    prompt = client.requests[0]["messages"][0]["content"]
+    prompt = sent(client.requests[0])
     assert f"Prompt: {prompt}" in caplog.messages
     assert any(message.startswith("Answer: ") for message in caplog.messages)
 
@@ -93,7 +97,7 @@ def test_folder_matching_the_hint_is_offered_first(tmp_path, hint):
     suggestion = locator.suggest(Path("doc.pdf"), Content(text="hello"), hint)
     assert suggestion.folder.label == "A/Security/Hacks" and len(client.requests) == 1
     assert "A/Security/Other" not in offered(client)
-    assert "- A/Security (more subfolders)" in client.requests[0]["messages"][0]["content"]
+    assert "- A/Security (more subfolders)" in sent(client.requests[0])
 
 
 def test_better_matches_of_the_hint_come_first(tmp_path):
@@ -120,10 +124,33 @@ def test_partly_shown_folder_is_looked_into(tmp_path):
     assert suggestion.folder.label == "A/Security/Other" and len(client.requests) == 2
 
 
+def test_grouped_structure_contains_every_folder(tmp_path):
+    target = make_target(tmp_path, "A", "b/c", "b/d", "e")
+    client = FakeClient("A/b/d")
+    locator = Locator(client, "m", DEFAULT_PROMPT, [target], [scan_target(target)], grouped=True)
+    assert locator.suggest(Path("doc.pdf"), Content(text="x")).folder.label == "A/b/d"
+    prompt = sent(client.requests[0])
+    assert "- A\n- A/: b | e\n- A/b/: c | d\n" in prompt
+    assert offered(client) == ["A", "A/b", "A/b/c", "A/b/d", "A/e", NO_MATCH]
+
+
+def test_start_of_the_prompt_is_the_same_for_all_files(tmp_path):
+    target = make_target(tmp_path, "A", "b", "c")
+    client = FakeClient("A/b")
+    locator = Locator(client, "m", DEFAULT_PROMPT, [target], [scan_target(target)])
+    locator.suggest(Path("x.pdf"), Content(text="one", image=b"1"), "first")
+    locator.suggest(Path("y.pdf"), Content(text="two" * 900))
+    first, second = client.requests
+    assert first["messages"][0] == second["messages"][0]
+    assert "- A/c" in first["messages"][0]["content"] and "images" not in first["messages"][0]
+    assert "x.pdf" in first["messages"][1]["content"] and first["messages"][1]["images"] == [b"1"]
+    assert first["options"]["num_ctx"] == second["options"]["num_ctx"]
+
+
 def test_complete_structure_has_no_marks(tmp_path):
     client = FakeClient("A/b")
     suggest(client, [make_target(tmp_path, "A", "b/c")])
-    assert "more subfolders" not in client.requests[0]["messages"][0]["content"]
+    assert "more subfolders" not in sent(client.requests[0])
 
 
 def test_fewer_folders_are_offered_if_the_tokens_do_not_suffice(tmp_path):
@@ -137,7 +164,7 @@ def test_fewer_folders_are_offered_if_the_tokens_do_not_suffice(tmp_path):
     assert suggestion.folder.label == f"A/{folders[399]}" and len(client.requests) > 1
     for request in client.requests:
         assert request["options"]["num_ctx"] == 8192
-        assert len(request["messages"][0]["content"]) / 2.5 + 512 + 2048 <= 8192
+        assert len(sent(request)) / 2.5 + 512 + 2048 <= 8192
 
 
 def test_no_match(tmp_path):
@@ -325,14 +352,6 @@ def test_file_in_use_is_not_duplicated(move_env):
     assert not list(folder.iterdir())
 
 
-def test_failed_move_removes_the_created_folder(move_env, monkeypatch):
-    source, folder = move_env
-    monkeypatch.setattr(mover, "sha256", lambda path: str(path))
-    with pytest.raises(mover.VerificationError):
-        move_file(source, folder, "kept")
-    assert source.exists() and not (folder / "kept").exists()
-
-
 def test_move_keeps_dates_and_read_only(move_env):
     source, folder = move_env
     os.utime(source, (1_000_000_000, 1_000_000_000))
@@ -354,7 +373,7 @@ def test_hint_is_part_of_every_request(tmp_path):
     client = FakeClient("A/d3/s5", "A/d3")
     locator = Locator(client, "m", DEFAULT_PROMPT, [target], [scan_target(target)], budget=10)
     locator.suggest(Path("doc.pdf"), Content(text="hello {hint}"), "goes to d3")
-    prompts = [request["messages"][0]["content"] for request in client.requests]
+    prompts = [sent(request) for request in client.requests]
     assert len(prompts) == 2 and all(p.endswith("goes to d3") for p in prompts)
     assert all("hello {hint}" in p for p in prompts)
 
@@ -362,4 +381,4 @@ def test_hint_is_part_of_every_request(tmp_path):
 def test_without_hint_the_prompt_does_not_mention_one(tmp_path):
     client = FakeClient("A/b")
     suggest(client, [make_target(tmp_path, "A", "b")])
-    assert "Hint" not in client.requests[0]["messages"][0]["content"]
+    assert "Hint" not in sent(client.requests[0])

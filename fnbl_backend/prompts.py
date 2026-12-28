@@ -8,6 +8,8 @@ logger = logging.getLogger(__name__)
 
 NAMES = "names"
 LOCATIONS = "locations"
+BOTH = "both"  # uses the templates of the other two
+MODES = (NAMES, LOCATIONS, BOTH)
 DEFAULT = "Default"
 
 DEFAULT_LOCATION_PROMPT = """You are a records manager. File the document into the best matching folder.

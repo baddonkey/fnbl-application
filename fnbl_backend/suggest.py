@@ -37,6 +37,7 @@ class SuggestWorker(QThread):
 
     statusChanged = Signal(str)
     progressChanged = Signal(int)
+    statisticsChanged = Signal(str)
     suggested = Signal(object, object)  # Path, Suggestion or filename
     failed = Signal(object, str)  # Path, message
 
@@ -61,15 +62,26 @@ class SuggestWorker(QThread):
     def _create(self) -> Locator | Namer:
         raise NotImplementedError
 
+    def _steps(self):
+        """What to do one after the other: the suggester, its files, and the signals for
+        its results."""
+        yield self._create(), self._files, self.suggested, self.failed
+
+    def _count(self) -> int:
+        return len(self._files)
+
     def run(self):
         try:
-            suggester = self._create()
-            for number, (file, hint) in enumerate(self._files):
-                if self.isInterruptionRequested():
-                    raise Cancelled
-                self.statusChanged.emit(file.name)
-                self._suggest(suggester, file, hint)
-                self.progressChanged.emit(int((number + 1) / len(self._files) * 100))
+            done = 0
+            for suggester, files, suggested, failed in self._steps():
+                for file, hint in files:
+                    if self.isInterruptionRequested():
+                        raise Cancelled
+                    self.statusChanged.emit(file.name)
+                    self._suggest(suggester, file, hint, suggested, failed)
+                    self.statisticsChanged.emit(str(suggester.llm.usage))
+                    done += 1
+                    self.progressChanged.emit(int(done / self._count() * 100))
         except Cancelled:
             self.cancelled = True
         except (ConnectionError, httpx.TransportError) as error:
@@ -82,7 +94,7 @@ class SuggestWorker(QThread):
             logger.exception("Suggesting failed")
             self.error = str(error)
 
-    def _suggest(self, suggester: Locator | Namer, file: Path, hint: str):
+    def _suggest(self, suggester: Locator | Namer, file: Path, hint: str, suggested, failed):
         """Problems of a single file must not stop the others."""
         try:
             suggestion = suggester.suggest(file, extract_content(file), hint)
@@ -90,9 +102,9 @@ class SuggestWorker(QThread):
             if isinstance(error, ConnectionError):
                 raise
             logger.warning("No suggestion for %s: %s", file, error)
-            self.failed.emit(file, str(error))
+            failed.emit(file, str(error))
         else:
-            self.suggested.emit(file, suggestion)
+            suggested.emit(file, suggestion)
 
 
 class NameWorker(SuggestWorker):
@@ -131,4 +143,35 @@ class LocationWorker(SuggestWorker):
             self.isInterruptionRequested,
             self._folder_limit,
             self._max_context,
+            grouped=True,
         )
+
+
+class BothWorker(LocationWorker):
+    """Suggests the locations of all files, and then their names. Not file by file: Ollama
+    only keeps the last prompt, and would have to read all the folders again every time."""
+
+    named = Signal(object, object)  # Path, filename
+    naming_failed = Signal(object, str)  # Path, message
+
+    def __init__(self, *args, name_prompt: str, **options):
+        super().__init__(*args, **options)
+        self._name_prompt = name_prompt
+        # The hint is only for the location, it would dominate the name.
+        self._to_name = [(file, "") for file, _ in self._files if not file.is_dir()]
+
+    def _count(self) -> int:
+        return len(self._files) + len(self._to_name)
+
+    def _steps(self):
+        locator = self._create()
+        yield locator, self._files, self.suggested, self.failed
+        namer = Namer(
+            create_client(self._url),
+            self._model,
+            self._name_prompt,
+            self.isInterruptionRequested,
+            self._max_context,
+            llm=locator.llm,
+        )
+        yield namer, self._to_name, self.named, self.naming_failed
