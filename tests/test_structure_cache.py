@@ -3,7 +3,7 @@ from dataclasses import replace
 import pytest
 
 from fnbl_backend import structure_cache
-from fnbl_backend.structure import Target, scan_target, visible_folders
+from fnbl_backend.structure import DEFAULT_BLACKLIST, Target, scan_target, visible_folders
 from fnbl_backend.structure_cache import StructureCache
 from fnbl_backend.suggest import load_targets
 
@@ -71,3 +71,13 @@ def test_levels_limit_what_the_llm_gets_without_reading_again(tmp_path, monkeypa
     assert labels(cache.tree(replace(target, levels=0)))[-1] == "T/1/2/3/4/5/6/7"
     # the whole structure is remembered, also after a restart
     assert len(StructureCache(tmp_path / "s").get(target.path).folders) == 7
+
+
+def test_blacklisted_folders_are_not_offered(tmp_path):
+    for folder in ("a/Node_Modules/x", "a/b", "Logs", "Catalogs"):
+        (tmp_path / "t" / folder).mkdir(parents=True)
+    cache = StructureCache(tmp_path / "s")
+    target = Target("T", tmp_path / "t", blacklist=DEFAULT_BLACKLIST)
+    assert labels(cache.tree(target)) == ["T", "T/a", "T/a/b", "T/Catalogs"]
+    assert "T/a/b" not in labels(cache.tree(replace(target, blacklist="x, B*")))
+    assert "T/Logs" in labels(cache.tree(replace(target, blacklist="")))

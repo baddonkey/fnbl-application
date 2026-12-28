@@ -1,4 +1,5 @@
 import os
+from collections import Counter
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -6,7 +7,10 @@ from PySide6.QtCore import Property, QAbstractTableModel, QModelIndex, Qt, Signa
 
 from fnbl_backend.content import IGNORED_FILES
 from fnbl_backend.mover import kept_folder
-from fnbl_backend.prompts import LOCATIONS, NAMES
+from fnbl_backend.prompts import BOTH, LOCATIONS, NAMES
+
+FOLDER, OTHER = "Folder", "Other"
+SAME_TYPE = {"JPEG": "JPG", "TIFF": "TIF", "HTML": "HTM"}
 
 
 @dataclass
@@ -25,6 +29,17 @@ class FileItem:
     name_note: str = ""
     name_failed: bool = False
     name_hint: str = ""
+
+    both_hint: str = ""  # for names and locations in one step
+
+    @property
+    def type(self) -> str:
+        """What the user sees and filters by: "PDF", "JPG" ..."""
+        if self.is_folder:
+            return FOLDER
+        suffix = self.path.suffix[1:].upper()
+        # the end of "Offer no. 5 for Acme" is not a type
+        return SAME_TYPE.get(suffix, suffix) if suffix.isalnum() and len(suffix) <= 8 else OTHER
 
     @property
     def renamable(self) -> bool:
@@ -54,12 +69,15 @@ class FileItem:
 class FileTableModel(QAbstractTableModel):
 
     HEADERS = {
-        NAMES: ("Filename", "Hint for the LLM", "New Filename", "Actions"),
-        LOCATIONS: ("Filename", "Hint for the LLM", "Better Location", "Actions"),
+        NAMES: ("Filename", "Type", "Hint for the LLM", "New Filename", "Actions"),
+        LOCATIONS: ("Filename", "Type", "Hint for the LLM", "Better Location", "Actions"),
+        BOTH: ("Filename", "Type", "Hint for the LLM", "Better Name and Location", "Actions"),
     }
-    COLUMNS = 4
+    HINTS = {NAMES: "name_hint", LOCATIONS: "hint", BOTH: "both_hint"}
+    COLUMNS = 5
 
     modeChanged = Signal()
+    countChanged = Signal()
 
     FilenameRole = Qt.ItemDataRole.UserRole + 1
     LocationRole = Qt.ItemDataRole.UserRole + 2
@@ -74,15 +92,73 @@ class FileTableModel(QAbstractTableModel):
     NameNoteRole = Qt.ItemDataRole.UserRole + 11
     NameFailedRole = Qt.ItemDataRole.UserRole + 12
     RenamableRole = Qt.ItemDataRole.UserRole + 13
+    TypeRole = Qt.ItemDataRole.UserRole + 14
 
     def __init__(self, mode: str = LOCATIONS, parent=None):
         super().__init__(parent)
-        self._items: list[FileItem] = []
+        self._all: list[FileItem] = []
+        self._items: list[FileItem] = []  # those passing the filters; the rows of the table
+        self._words: list[str] = []
+        self._types: frozenset[str] = frozenset()  # empty for all
         self._mode = mode if mode in self.HEADERS else LOCATIONS
 
     @Property(str, notify=modeChanged)
     def mode(self) -> str:
         return self._mode
+
+    @Property(int, notify=countChanged)
+    def shownCount(self) -> int:
+        return len(self._items)
+
+    @Property(int, notify=countChanged)
+    def totalCount(self) -> int:
+        return len(self._all)
+
+    @Property("QVariantList", notify=countChanged)
+    def types(self) -> list[dict]:
+        """The types to choose from, also chosen ones which are not in this folder."""
+        counts = Counter(item.type for item in self._all)
+        names = sorted(counts.keys() | self._types, key=lambda name: (name != FOLDER, name == OTHER, name))
+        return [
+            {"name": name, "count": counts[name], "chosen": name in self._types} for name in names
+        ]
+
+    @Property(bool, notify=countChanged)
+    def typesFiltered(self) -> bool:
+        return bool(self._types)
+
+    @Slot(str)
+    def toggleType(self, name: str):
+        self._types = self._types ^ {name}
+        self._show(self._all)
+
+    @Slot()
+    def showAllTypes(self):
+        if self._types:
+            self._types = frozenset()
+            self._show(self._all)
+
+    @Slot(str)
+    def setNameFilter(self, text: str):
+        """All words have to be part of the filename."""
+        words = text.lower().split()
+        if words != self._words:
+            self._words = words
+            self._show(self._all)
+
+    def _show(self, items: list[FileItem]):
+        """The files not passing the filters keep their hints and suggestions, but lose the
+        selection, so nothing happens to a file which is not visible."""
+        self.beginResetModel()
+        self._all = items
+        self._items = [
+            item
+            for item in items
+            if (not self._types or item.type in self._types)
+            and all(word in item.path.name.lower() for word in self._words)
+        ]
+        self.endResetModel()
+        self.countChanged.emit()
 
     def set_mode(self, mode: str):
         """Rows, selection and suggestions of both modes stay as they are."""
@@ -109,6 +185,7 @@ class FileTableModel(QAbstractTableModel):
             self.NameNoteRole: b"nameNote",
             self.NameFailedRole: b"nameFailed",
             self.RenamableRole: b"renamable",
+            self.TypeRole: b"fileType",
         }
 
     def rowCount(self, parent=QModelIndex()):
@@ -124,7 +201,7 @@ class FileTableModel(QAbstractTableModel):
         match role:
             case Qt.ItemDataRole.DisplayRole:
                 better = item.new_name if self._mode == NAMES else item.full_location
-                return (item.path.name, self._hint(item), better, "")[index.column()]
+                return (item.path.name, item.type, self._hint(item), better, "")[index.column()]
             case self.FilenameRole:
                 return item.path.name
             case self.LocationRole:
@@ -151,10 +228,12 @@ class FileTableModel(QAbstractTableModel):
                 return item.name_failed
             case self.RenamableRole:
                 return item.renamable
+            case self.TypeRole:
+                return item.type
         return None
 
     def _hint(self, item: FileItem) -> str:
-        return item.name_hint if self._mode == NAMES else item.hint
+        return getattr(item, self.HINTS[self._mode])
 
     def headerData(self, section, orientation, role=Qt.ItemDataRole.DisplayRole):
         if orientation == Qt.Orientation.Horizontal and role == Qt.ItemDataRole.DisplayRole:
@@ -191,10 +270,7 @@ class FileTableModel(QAbstractTableModel):
     def setHint(self, row: int, hint: str):
         item = self.item_at(row)
         if item and self._hint(item) != hint:
-            if self._mode == NAMES:
-                item.name_hint = hint
-            else:
-                item.hint = hint
+            setattr(item, self.HINTS[self._mode], hint)
             self._row_changed(row)
 
     @Slot(int, int)
@@ -227,6 +303,11 @@ class FileTableModel(QAbstractTableModel):
         if row >= 0:
             self._items[row].path = new
             self.set_name(row, note=note)
+            return
+        for item in self._all:  # hidden by the filters
+            if item.path == old:
+                item.path = new
+                item.new_name, item.name_note, item.name_failed = "", note, False
 
     def set_keep_folder(self, row: int, keep: bool):
         item = self.item_at(row)
@@ -239,7 +320,7 @@ class FileTableModel(QAbstractTableModel):
 
     def reload(self, folder: Path):
         """List the subfolders and files of a folder, keeping the suggestions of files still there."""
-        known = {item.path: item for item in self._items}
+        known = {item.path: item for item in self._all}
         folders, files = set(), []
         with os.scandir(folder) as entries:
             for entry in entries:
@@ -255,16 +336,14 @@ class FileTableModel(QAbstractTableModel):
             return path.name.lower()
 
         paths = sorted(folders, key=by_name) + sorted(files, key=by_name)
-        self.beginResetModel()
-        self._items = [known.get(path) or FileItem(path, path in folders) for path in paths]
-        self.endResetModel()
+        self._show([known.get(path) or FileItem(path, path in folders) for path in paths])
 
     def clear(self):
-        self.beginResetModel()
-        self._items = []
-        self.endResetModel()
+        self._show([])
 
     def remove(self, row: int):
         self.beginRemoveRows(QModelIndex(), row, row)
-        del self._items[row]
+        item = self._items.pop(row)
+        self._all = [other for other in self._all if other is not item]
         self.endRemoveRows()
+        self.countChanged.emit()

@@ -26,6 +26,10 @@ MORE_NOTE = (
     "document or the hint of the user could belong to such a subfolder, answer with the marked "
     "folder, without the mark. You can choose from its subfolders afterwards."
 )
+GROUPED_NOTE = (
+    'In this list, each line "- A/B/: C | D" contains the subfolders C and D of the folder '
+    "A/B. Answer with the full path of a folder, here A/B/C, A/B/D or A/B."
+)
 
 
 @dataclass(frozen=True)
@@ -45,13 +49,15 @@ class Locator:
         cancelled: Callable[[], bool] = lambda: False,
         budget: int = FOLDER_BUDGET,
         max_context: int = MAX_CONTEXT,
+        grouped: bool = False,
     ):
-        self._llm = Llm(client, model, max_context)
+        self.llm = Llm(client, model, max_context)
         self._prompt = prompt
         self._targets = targets
         self._roots = roots
         self._cancelled = cancelled
         self._budget = budget
+        self._grouped = grouped  # an experiment to save tokens, see grouped_lines
 
     def suggest(self, file: Path, content: Content, hint: str = "") -> Suggestion:
         best = Suggestion(None, "")
@@ -84,7 +90,7 @@ class Locator:
         empty = build_prompt(self._prompt, file, content, self._targets, [], hint)
         titles = "".join(f"{target.name}{target.description}" for target in self._targets)
         # 30 more characters per target for the words around its name
-        room = self._llm.room(empty + titles + MORE_NOTE) - 30 * len(self._targets)
+        room = self.llm.room(empty + titles + MORE_NOTE) - 30 * len(self._targets)
         budget = self._budget
         while True:
             shown = visible_folders(start, budget, hint)
@@ -138,12 +144,12 @@ class Locator:
             raise Cancelled
 
         by_label = {folder.label: folder for folder in folders}
-        prompt = build_prompt(
-            self._prompt, file, content, self._targets, folders, hint, incomplete
+        shared, prompt = split_prompt(
+            self._prompt, file, content, self._targets, folders, hint, incomplete, self._grouped
         )
 
         logger.info("%s: choosing from %d folders", file.name, len(folders))
-        answer = self._llm.ask(
+        answer = self.llm.ask(
             prompt,
             content.image,
             {
@@ -151,6 +157,7 @@ class Locator:
                 # The enum restricts the answer to folders which really exist.
                 "folder": {"type": "string", "enum": [*by_label, NO_MATCH]},
             },
+            shared,
         )
         label, reason = answer["folder"], answer["reason"]
 
@@ -161,7 +168,25 @@ class Locator:
         return Suggestion(by_label[label], reason)
 
 
-def build_prompt(
+def grouped_lines(labels: list[str], incomplete: Collection[str]) -> list[str]:
+    """One line per parent folder with the names of its subfolders."""
+    lines = []
+    groups: dict[str, list[str]] = {}
+    for label in labels:
+        parent, _, name = label.rpartition("/")
+        name += MORE if label in incomplete else ""
+        if parent:
+            groups.setdefault(parent, []).append(name)
+        else:
+            lines.append(f"- {name}")
+    return lines + [f"- {parent}/: {' | '.join(names)}" for parent, names in groups.items()]
+
+
+def build_prompt(*args, **options) -> str:
+    return "".join(split_prompt(*args, **options))
+
+
+def split_prompt(
     template: str,
     file: Path,
     content: Content,
@@ -169,8 +194,11 @@ def build_prompt(
     folders: list[Folder],
     hint: str = "",
     incomplete: Collection[str] = (),
-) -> str:
-    """`incomplete` are the labels of the folders with subfolders which are not offered."""
+    grouped: bool = False,
+) -> tuple[str, str]:
+    """The part which is the same for all files, usually with the folders, and the rest.
+
+    `incomplete` are the labels of the folders with subfolders which are not offered."""
     lines = []
     for target in targets:
         own = [
@@ -182,7 +210,13 @@ def build_prompt(
             title = f'Record management system "{target.name}"'
             if target.description:
                 title += f": {target.description}"
-            lines += [title, *(f"- {label}{MORE if label in incomplete else ''}" for label in own), ""]
+            if grouped:
+                lines += [title, *grouped_lines(own, incomplete), ""]
+            else:
+                marked = (f"- {label}{MORE if label in incomplete else ''}" for label in own)
+                lines += [title, *marked, ""]
+    if grouped and lines:
+        lines = [GROUPED_NOTE, "", *lines]
     if any(folder.label in incomplete for folder in folders):
         lines.append(MORE_NOTE)
 
@@ -206,4 +240,10 @@ def build_prompt(
     values["hint"] = hint
 
     # A single pass, so placeholders inside of the document text are left alone.
-    return re.sub(r"\{(structure|filename|text|hint)\}", lambda m: values[m[1]], template)
+    def fill(part: str) -> str:
+        return re.sub(r"\{(structure|filename|text|hint)\}", lambda m: values[m[1]], part)
+
+    # The rest starts with the first line which contains something about the file.
+    first = re.search(r"\{(filename|text|hint)\}", template).start()
+    cut = template.rfind("\n", 0, first) + 1
+    return fill(template[:cut]), fill(template[cut:])

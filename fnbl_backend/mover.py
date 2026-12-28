@@ -46,23 +46,25 @@ def patiently(action: Callable[[], object], seconds: float = 3):
             time.sleep(0.05)
 
 
-def move_file(source: Path, folder: Path, subfolder: str = "") -> Path:
+def move_file(source: Path, folder: Path, subfolder: str = "", name: str = "") -> Path:
     """Move `source` into the existing `folder` and return the new path.
 
     With `subfolder` it goes into this folder below, which is created if missing.
+    With `name` it is renamed in the same step.
     """
     if not source.is_file():
         raise FileNotFoundError(f"File not found: {source}")
     if not folder.is_dir():
         raise NotADirectoryError(f"Folder not found: {folder}")
+    name = name or source.name
     if not subfolder:
-        return _safe_move(source, folder / source.name, rename=True)
+        return _safe_move(source, folder / name, rename=True)
 
     target = folder / subfolder
     created = not target.is_dir()
     target.mkdir(exist_ok=True)
     try:
-        return _safe_move(source, target / source.name, rename=True)
+        return _safe_move(source, target / name, rename=True)
     except BaseException:
         if created:
             remove_if_empty(target)

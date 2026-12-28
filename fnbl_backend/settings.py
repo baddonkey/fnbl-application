@@ -11,16 +11,17 @@ from fnbl_backend.prompts import (
     BUILT_IN,
     DEFAULT,
     LOCATIONS,
+    MODES,
     NAMES,
     cleaned,
     import_from_fnbn,
 )
-from fnbl_backend.structure import DEFAULT_LEVELS, Target
+from fnbl_backend.structure import DEFAULT_BLACKLIST, DEFAULT_LEVELS, Target
 
 logger = logging.getLogger(__name__)
 
 # Smallest and largest value. Below 8192 tokens there is hardly any room for folders.
-LIMITS = {"folderLimit": (50, 5000), "tokenLimit": (8192, 262144)}
+LIMITS = {"folderLimit": (50, 99999), "tokenLimit": (8192, 262144)}
 
 
 class Settings(QObject):
@@ -31,6 +32,7 @@ class Settings(QObject):
         "modelName": "qwen3-vl:4b-instruct-q8_0",
         "folderLimit": FOLDER_BUDGET,
         "tokenLimit": MAX_CONTEXT,
+        "blacklist": DEFAULT_BLACKLIST,
         "mode": LOCATIONS,
         "namePrompts": [],
         "namePrompt": DEFAULT,
@@ -59,6 +61,8 @@ class Settings(QObject):
 
         for key in LIMITS:
             self._values[key] = self._limited(key, self._values[key])
+        if not isinstance(self._values["blacklist"], str):
+            self._values["blacklist"] = DEFAULT_BLACKLIST
 
         names, locations = self._values["namePrompts"], self._values["locationPrompts"]
         if not names and fnbn_path:
@@ -94,6 +98,11 @@ class Settings(QObject):
         return self._values["tokenLimit"]
 
     @Property(str, notify=settingsChanged)
+    def blacklist(self) -> str:
+        """Comma separated names of folders which are not offered to the LLM."""
+        return self._values["blacklist"]
+
+    @Property(str, notify=settingsChanged)
     def mode(self) -> str:
         return self._values["mode"]
 
@@ -125,7 +134,7 @@ class Settings(QObject):
 
     @Slot(str)
     def setMode(self, mode: str):
-        if mode in BUILT_IN and mode != self._values["mode"]:
+        if mode in MODES and mode != self._values["mode"]:
             self._store(mode=mode)
 
     @Slot(str, str)
@@ -162,6 +171,12 @@ class Settings(QObject):
             tokenLimit=self._limited("tokenLimit", tokenLimit),
         )
 
+    @Slot(str)
+    def saveBlacklist(self, blacklist: str):
+        """An empty one is valid, it offers all folders."""
+        names = (name.strip() for name in blacklist.replace("\n", ",").split(","))
+        self._store(blacklist=", ".join(name for name in names if name))
+
     @property
     def source_folder(self) -> str:
         return self._values["sourceFolder"]
@@ -178,6 +193,7 @@ class Settings(QObject):
                 Path(entry["path"]),
                 entry.get("description", ""),
                 int(entry.get("levels", DEFAULT_LEVELS)),
+                self.blacklist,
             )
             for entry in self._values["targets"]
         ]

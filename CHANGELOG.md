@@ -9,6 +9,12 @@ All notable changes of FNBL. The versions follow [semantic versioning](https://s
 - The maximum number of tokens is a setting now, with a default of 65536 instead of 32768.
 - Folders matching the hint are offered to the LLM first, no matter where they are in the structure.
 - The LLM is told which folders have more subfolders than listed, so it can look into them.
+- Technical folders like `node_modules`, `cache` or `logs` are not offered to the LLM. The list is a setting.
+- New mode *Names and Locations*: suggests both, and renames and moves in one step.
+- The folders are at the start of every request, so Ollama does not have to process them again for each file.
+- Statistics of Ollama in the status bar and the log: tokens read and written, their speed, and the time.
+- New column with the file type. The headers of *Filename* and *Type* contain filters.
+- Pressing Enter in the hint field starts the suggestion for this row.
 - The log contains the prompts sent to the LLM, not only its answers.
 
 ## [0.1.2] - 2026-12-27

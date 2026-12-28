@@ -29,6 +29,7 @@ class TargetModel(QAbstractListModel):
         self._targets = settings.targets
         self._errors: dict[Path, str] = {}
         self.cache = cache
+        settings.settingsChanged.connect(self._update_blacklist)
 
     @property
     def targets(self) -> list[Target]:
@@ -73,6 +74,14 @@ class TargetModel(QAbstractListModel):
                 return self._errors.get(target.path, "")
         return None
 
+    @Slot()
+    def _update_blacklist(self):
+        blacklist = self._settings.blacklist
+        if any(target.blacklist != blacklist for target in self._targets):
+            self._targets = [replace(target, blacklist=blacklist) for target in self._targets]
+            # the number of used folders
+            self.dataChanged.emit(self.index(0), self.index(len(self._targets) - 1))
+
     def _describe(self, target: Target) -> str:
         structure = self.cache.get(target.path)
         if structure is None:
@@ -101,7 +110,8 @@ class TargetModel(QAbstractListModel):
 
         row = len(self._targets)
         self.beginInsertRows(QModelIndex(), row, row)
-        self._targets.append(Target(self._unique_name(path.name or str(path), row), path))
+        name = self._unique_name(path.name or str(path), row)
+        self._targets.append(Target(name, path, blacklist=self._settings.blacklist))
         self.endInsertRows()
         self._changed()
         self.added.emit(self._targets[row])

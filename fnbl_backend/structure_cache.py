@@ -22,7 +22,7 @@ class Structure:
     unreadable: int = 0
 
     def to_tree(self, target: Target) -> Folder:
-        """The folders within the levels of the target."""
+        """The folders the target offers: within its levels and not blacklisted."""
         root = Folder(target.name, target.path)
         by_path = {"": root}
         for relative in filter(target.offers, self.folders):

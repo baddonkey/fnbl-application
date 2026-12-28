@@ -7,6 +7,8 @@ import time
 import unicodedata
 from collections import deque
 from dataclasses import dataclass, field
+from fnmatch import translate
+from functools import lru_cache
 from pathlib import Path
 from typing import Callable
 
@@ -16,6 +18,25 @@ logger = logging.getLogger(__name__)
 DEFAULT_LEVELS = 5
 ALL_LEVELS = 0
 
+# Technical folders nobody files documents in, the default of the setting
+DEFAULT_BLACKLIST = (
+    ".*, $*, node_modules, bower_components, __pycache__, cache, caches, log, logs, debug, release, "
+    "bin, obj, src, source, temp, tmp, venv, System Volume Information, FOUND.*"
+)
+
+
+@lru_cache(maxsize=16)
+def _blacklist_pattern(blacklist: str) -> re.Pattern | None:
+    names = [name.strip() for name in re.split(r"[,\n]", blacklist)]
+    names = [translate(name) for name in names if name]
+    return re.compile("|".join(names), re.IGNORECASE) if names else None
+
+
+def is_blacklisted(relative: str, blacklist: str) -> bool:
+    """Whether the folder "a/b/c" or one of its parents is in the comma separated list."""
+    pattern = _blacklist_pattern(blacklist)
+    return bool(pattern) and any(map(pattern.match, relative.split("/")))
+
 
 @dataclass(frozen=True)
 class Target:
@@ -23,10 +44,13 @@ class Target:
     path: Path
     description: str = ""
     levels: int = DEFAULT_LEVELS  # of subfolders offered to the LLM
+    blacklist: str = ""  # names of folders not offered to the LLM, the same for all targets
 
     def offers(self, relative: str) -> bool:
-        """Whether the subfolder "a/b/c" is within the levels."""
-        return self.levels == ALL_LEVELS or relative.count("/") < self.levels
+        """Whether the subfolder "a/b/c" is within the levels and not blacklisted."""
+        if self.levels != ALL_LEVELS and relative.count("/") >= self.levels:
+            return False
+        return not is_blacklisted(relative, self.blacklist)
 
 
 @dataclass(eq=False)

@@ -69,6 +69,49 @@ def test_move_several_and_undo(env):
     assert not backend.canUndo
 
 
+def test_accept_renames_and_moves_in_one_step(env):
+    backend, table, _, _, source, target = env
+    (target / "Tax" / "new.pdf").write_text("already there")
+    tax = Folder("Records/Tax", target / "Tax")
+    backend._suggested(source / "a.pdf", Suggestion(tax, "r"))
+    backend._name_suggested(source / "a.pdf", "new.pdf")
+    backend._name_suggested(source / "b.pdf", "only-renamed.pdf")
+    backend._suggested(source / "c.pdf", Suggestion(tax, "r"))
+    before = {path.name: path.read_bytes() for path in source.iterdir()}
+    backend.accept([0, 1, 2])
+    wait(backend)
+
+    names = sorted(p.name for p in (target / "Tax").iterdir())
+    assert names == ["c.pdf", "new (1).pdf", "new.pdf"]
+    assert (target / "Tax" / "new.pdf").read_text() == "already there"
+    assert [p.name for p in source.iterdir()] == ["only-renamed.pdf"]
+
+    backend.undo()
+    wait(backend)
+    assert {path.name: path.read_bytes() for path in source.iterdir()} == before
+    assert not backend.canUndo
+
+
+def test_accept_with_an_invalid_name_does_nothing(env):
+    backend, table, _, _, source, target = env
+    backend._suggested(source / "a.pdf", Suggestion(Folder("Records/Tax", target / "Tax"), "r"))
+    table.setNewName(0, "???")
+    backend.accept([0])
+    assert not backend.running and table.item_at(0).name_failed and (source / "a.pdf").exists()
+
+
+def test_filters_hide_files_but_keep_their_hints(env):
+    backend, table, _, _, source, target = env
+    table.setHint(1, "for b")
+    table.setNameFilter("A.pd")
+    assert table.rowCount() == 1 and table.filenameAt(0) == "a.pdf"
+    table.setNameFilter("")
+    table.toggleType("PNG")
+    assert table.rowCount() == 0 and table.totalCount == 3
+    table.toggleType("PDF")
+    assert table.rowCount() == 3 and table.item_at(1).hint == "for b"
+
+
 def test_file_already_in_place_is_not_movable(env):
     backend, table, _, _, source, _ = env
     backend._suggested(source / "a.pdf", Suggestion(Folder("X", source), "r"))
@@ -102,7 +145,7 @@ def test_keep_folder_creates_it_and_undo_removes_it(env):
     for name in ("a.pdf", "b.pdf"):
         backend._suggested(source / name, Suggestion(tax, "r"))
     backend.keepFolder([0, 1], True)
-    assert table.data(table.index(0, 2)) == "Records/Tax/source"
+    assert table.data(table.index(0, 3)) == "Records/Tax/source"
 
     backend.move([0, 1])
     wait(backend)

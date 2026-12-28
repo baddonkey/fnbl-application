@@ -15,6 +15,10 @@ RESERVED = {"con", "prn", "aux", "nul"} | {f"{n}{i}" for n in ("com", "lpt") for
 SAME_SUFFIX = {".jpeg": ".jpg", ".tiff": ".tif", ".htm": ".html"}
 
 
+# Behind the prompt with the folders
+OTHER_TASK = "The folders above do not matter now. This is a different task:\n\n"
+
+
 class Namer:
     def __init__(
         self,
@@ -23,8 +27,11 @@ class Namer:
         prompt: str,
         cancelled: Callable[[], bool] = lambda: False,
         max_context: int = MAX_CONTEXT,
+        llm: Llm | None = None,
     ):
-        self._llm = Llm(client, model, max_context)
+        # With the one of a Locator the requests start like its last one, with the folders.
+        # Ollama knows them already, and would forget them after a completely different prompt.
+        self.llm = llm or Llm(client, model, max_context)
         self._prompt = prompt
         self._cancelled = cancelled
 
@@ -32,7 +39,10 @@ class Namer:
         if self._cancelled():
             raise Cancelled
         prompt = build_name_prompt(self._prompt, file, content, hint)
-        answer = self._llm.ask(prompt, content.image, {"filename": {"type": "string"}})
+        shared = self.llm.shared
+        if shared:
+            prompt = OTHER_TASK + prompt
+        answer = self.llm.ask(prompt, content.image, {"filename": {"type": "string"}}, shared)
         return clean_filename(answer["filename"], file)
 
 

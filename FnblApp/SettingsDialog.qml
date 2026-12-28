@@ -21,6 +21,8 @@ Dialog {
         modelNameField.text = settings.modelName
         folderLimitBox.value = settings.folderLimit
         tokenLimitBox.value = settings.tokenLimit
+        blacklistField.text = settings.blacklist
+        blacklistField.cursorPosition = 0
         nameEditor.load(settings.namePrompts, settings.namePrompt)
         locationEditor.load(settings.locationPrompts, settings.locationPrompt)
     }
@@ -29,6 +31,7 @@ Dialog {
         settings.save(ollamaUrlField.text, modelNameField.text,
                       nameEditor.templates, locationEditor.templates)
         settings.saveLimits(folderLimitBox.typed(), tokenLimitBox.typed())
+        settings.saveBlacklist(blacklistField.text)
     }
 
     component LimitBox: SpinBox {
@@ -94,7 +97,7 @@ Dialog {
                     id: folderLimitBox
                     objectName: "folderLimitBox"
                     from: 50
-                    to: 5000
+                    to: 99999
                     stepSize: 50
                     ToolTip.text: qsTr("Larger structures take several requests. Small models choose less reliably from long lists.")
                 }
@@ -110,6 +113,23 @@ Dialog {
                     to: 262144
                     stepSize: 4096
                     ToolTip.text: qsTr("More tokens need more memory on the computer running Ollama. Only as many as needed are used.")
+                }
+
+                Label {
+                    Layout.fillWidth: true
+                    Layout.minimumWidth: 0
+                    wrapMode: Text.Wrap
+                    text: qsTr("Folders to ignore in the targets (separated by commas, * stands for any characters)")
+                }
+
+                TextField {
+                    id: blacklistField
+                    objectName: "blacklistField"
+                    Layout.fillWidth: true
+                    placeholderText: qsTr("none, e.g. node_modules, cache, .*")
+                    selectByMouse: true
+                    ToolTip.visible: hovered
+                    ToolTip.text: qsTr("The LLM never suggests these folders and their subfolders. You can still choose them yourself.")
                 }
 
                 Item {

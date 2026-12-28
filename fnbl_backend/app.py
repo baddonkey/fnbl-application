@@ -67,6 +67,7 @@ def run_cli(settings: Settings, file: Path, move: bool, keep_folder: bool, hint:
             load_targets(StructureCache(STRUCTURES_DIR), settings.targets),
             budget=settings.folderLimit,
             max_context=settings.tokenLimit,
+            grouped=True,
         )
         suggestion = locator.suggest(file, extract_content(file), hint)
         if suggestion.folder is None:
