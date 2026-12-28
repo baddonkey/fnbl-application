@@ -125,15 +125,6 @@ Folders are listed above the files and can be moved with everything in them. The
 in the folder, not their content. If the new location already has a folder with the same name, the moved one becomes
 `name (1)`; the two are not merged.
 
-### Keep folder
-
-Tick **Keep folder** if a file should take its current folder along. In the picture, the first two files go to a folder
-*Project Alpha* below *Projects*, the last one directly to *Projects*.
-
-![Keep folder](manual/keep-folder.png)
-
-The folder is created if it does not exist. If you tick the box in a selected row, it counts for all selected rows.
-
 ### Is moving safe?
 
 Yes. FNBL moves every file in three steps, also those in a folder:
@@ -174,7 +165,7 @@ If a file needs a better name and a better location, click **Names and Locations
 3. Click *Accept*. The file is renamed and moved in one step, and *Undo* takes back both.
 
 If there is only a new name or only a new location, *Accept* does just this. Folders are moved, but not renamed. The hint
-counts for the name and the location. The toolbar shows the templates of both.
+only counts for the location, use *Names* to give one for the name. The toolbar shows the templates of both.
 
 You can also do it in two separate steps:
 

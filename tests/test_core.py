@@ -352,14 +352,6 @@ def test_file_in_use_is_not_duplicated(move_env):
     assert not list(folder.iterdir())
 
 
-def test_failed_move_removes_the_created_folder(move_env, monkeypatch):
-    source, folder = move_env
-    monkeypatch.setattr(mover, "sha256", lambda path: str(path))
-    with pytest.raises(mover.VerificationError):
-        move_file(source, folder, "kept")
-    assert source.exists() and not (folder / "kept").exists()
-
-
 def test_move_keeps_dates_and_read_only(move_env):
     source, folder = move_env
     os.utime(source, (1_000_000_000, 1_000_000_000))

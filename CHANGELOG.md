@@ -13,6 +13,7 @@ All notable changes of FNBL. The versions follow [semantic versioning](https://s
 - New mode *Names and Locations*: suggests both, and renames and moves in one step.
 - The folders are at the start of every request, so Ollama does not have to process them again for each file.
 - Statistics of Ollama in the status bar and the log: tokens read and written, their speed, and the time.
+- *Keep folder* and `--keep-folder` are removed.
 - New column with the file type. The headers of *Filename* and *Type* contain filters.
 - Pressing Enter in the hint field starts the suggestion for this row.
 - The log contains the prompts sent to the LLM, not only its answers.

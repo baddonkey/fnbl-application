@@ -46,7 +46,6 @@ def test_switch_type_a_name_and_switch_back(ui, tmp_path):  # noqa: F811
 
     click(ui, visible(ui, "namesButton")[0])
     assert ui.table.mode == "names" and selection.hasSelection()
-    assert not visible(ui, "keepBox")
     fields = visible(ui, "nameField")
     assert len(fields) == 1 and fields[0].property("text") == "alpha.txt"  # not for the folder
 

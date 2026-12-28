@@ -17,7 +17,7 @@ from fnbl_backend.file_table import FileTableModel
 from fnbl_backend.folder_mover import move_folder
 from fnbl_backend.llm import create_client
 from fnbl_backend.locator import Locator
-from fnbl_backend.mover import kept_folder, move_file
+from fnbl_backend.mover import move_file
 from fnbl_backend.prompts import LOCATIONS
 from fnbl_backend.settings import Settings
 from fnbl_backend.structure_cache import StructureCache
@@ -49,7 +49,7 @@ def setup_logging():
     )
 
 
-def run_cli(settings: Settings, file: Path, move: bool, keep_folder: bool, hint: str) -> int:
+def run_cli(settings: Settings, file: Path, move: bool, hint: str) -> int:
     file = file.resolve()
     if not file.exists():
         print(f"File not found: {file}", file=sys.stderr)
@@ -74,10 +74,9 @@ def run_cli(settings: Settings, file: Path, move: bool, keep_folder: bool, hint:
             print(f"No suitable folder. {suggestion.reason}")
             return 2
         folder = suggestion.folder.path
-        subfolder = kept_folder(file, folder) if keep_folder and not file.is_dir() else ""
-        print(f"{folder / subfolder}\n{suggestion.reason}")
-        if move and folder / subfolder != file.parent:
-            moved = move_folder(file, folder) if file.is_dir() else move_file(file, folder, subfolder)
+        print(f"{folder}\n{suggestion.reason}")
+        if move and folder != file.parent:
+            moved = move_folder(file, folder) if file.is_dir() else move_file(file, folder)
             print(f"Moved to {moved}")
     except Exception as error:
         logger.exception("Processing %s failed", file)
@@ -143,13 +142,9 @@ def main() -> int:
     parser.add_argument("-f", "--filename", type=Path, help="suggest a location for this file or folder, without GUI")
     parser.add_argument("--move", action="store_true", help="also move the file given by -f")
     parser.add_argument("--hint", default="", help="tell the LLM where the file belongs")
-    parser.add_argument(
-        "--keep-folder", action="store_true",
-        help="recreate the folder of the file below the suggested one",
-    )
     args = parser.parse_args()
-    if (args.move or args.keep_folder) and not args.filename:
-        parser.error("--move and --keep-folder require --filename")
+    if args.move and not args.filename:
+        parser.error("--move requires --filename")
 
     logger.info("FNBL %s", __version__)
     settings = Settings(
@@ -157,5 +152,5 @@ def main() -> int:
         fnbn_path=Path.home() / ".fnbn-application" / "settings.json",
     )
     if args.filename:
-        return run_cli(settings, args.filename, args.move, args.keep_folder, args.hint)
+        return run_cli(settings, args.filename, args.move, args.hint)
     return run_gui(settings)

@@ -8,7 +8,6 @@ from PySide6.QtGui import QDesktopServices
 from fnbl_backend.file_table import FileItem, FileTableModel
 from fnbl_backend.locator import Suggestion
 from fnbl_backend.move_worker import MoveWorker, RenameWorker
-from fnbl_backend.mover import remove_if_empty
 from fnbl_backend.namer import clean_filename
 from fnbl_backend.prompts import BOTH, LOCATIONS, NAMES
 from fnbl_backend.scan_worker import ScanWorker
@@ -58,7 +57,6 @@ class Backend(QObject):
         self._history: list[Batch] = []  # of both modes, to be undone in reverse order
         self._done: list[tuple[Path, Path]] = []  # results of the running move or undo
         self._problems: list[tuple[Path, str]] = []
-        self._created: set[Path] = set()  # folders created by moves
         self._message = ""
         self._progress = 0
         self._status = ""
@@ -116,7 +114,7 @@ class Backend(QObject):
 
     @Property(str, notify=statisticsChanged)
     def statistics(self) -> str:
-        """What Ollama reported about the current or last suggestions."""
+        """What Ollama reported, empty if the current or last action did not use it."""
         return self._statistics
 
     @Slot(str)
@@ -224,7 +222,6 @@ class Backend(QObject):
             self._table.set_name(row)
         if self._table.mode != NAMES:
             self._table.set_suggestion(row)
-            self._table.set_keep_folder(row, False)
 
     # -- suggesting and accepting a name
 
@@ -386,12 +383,6 @@ class Backend(QObject):
         targets = self._targets.targets
         return QUrl.fromLocalFile(str(targets[0].path)) if targets else QUrl()
 
-    @Slot("QVariantList", bool)
-    def keepFolder(self, rows, keep: bool):
-        """Whether to recreate the folder of the files below their suggested location."""
-        for row in rows:
-            self._table.set_keep_folder(int(row), keep)
-
     # -- moving
 
     @Slot("QVariantList")
@@ -403,7 +394,7 @@ class Backend(QObject):
         if not items:
             self._set_message("Nothing to move. Let the system suggest a location first.")
             return
-        jobs = [(item.path, item.destination, item.subfolder, "") for item in items]
+        jobs = [(item.path, item.destination, "") for item in items]
         self._start_moves(jobs, self._move_finished)
 
     @Slot("QVariantList")
@@ -427,9 +418,9 @@ class Backend(QObject):
                 if name == item.path.name:
                     name = ""
             if item.movable:
-                jobs.append((item.path, item.destination, item.subfolder, name))
+                jobs.append((item.path, item.destination, name))
             elif name:
-                jobs.append((item.path, None, "", name))
+                jobs.append((item.path, None, name))
         if not jobs:
             self._set_message(
                 "Nothing accepted. Correct the name first."
@@ -444,8 +435,6 @@ class Backend(QObject):
         if any(t.path.is_relative_to(job[0]) for job in jobs for t in targets):
             self._set_message("A folder which contains a target cannot be moved")
             return
-        folders = {folder / subfolder for _, folder, subfolder, _ in jobs if subfolder}
-        self._created |= {folder for folder in folders if not folder.exists()}
         self._start_moving(MoveWorker(jobs, self._targets.cache, parent=self), finished)
 
     @Slot()
@@ -513,8 +502,6 @@ class Backend(QObject):
                 )
             elif item:
                 self._table.set_name(row, item.new_name, f"Not renamed: {message}", failed=True)
-        for folder in {moved.parent for _, moved in self._done} & self._created:
-            self._targets.cache.add_folder(folder)
         self._structure_moved()
         self._remember(mode)
         self._report(verb)
@@ -527,12 +514,6 @@ class Backend(QObject):
         for original, current in reversed(batch.pairs):
             if original in undone and original.parent == current.parent:  # only renamed
                 self._table.renamed(current, original)
-        # take back folders which were created by the move
-        for folder in self._created & {pair[1].parent for pair in batch.pairs if pair[0] in undone}:
-            remove_if_empty(folder)
-            if not folder.exists():
-                self._created.discard(folder)
-                self._targets.cache.remove_folder(folder)
         remaining = [pair for pair in batch.pairs if pair[0] not in undone]
         # If nothing worked, drop the batch, or it would block the older ones.
         if remaining and (undone or self._worker.cancelled):
@@ -563,9 +544,9 @@ class Backend(QObject):
         worker.statusChanged.connect(self._set_status)
         worker.progressChanged.connect(self._set_progress)
         worker.finished.connect(finished)
+        self._set_statistics("")  # those of the last suggestions do not belong to this
         if isinstance(worker, SuggestWorker):
             worker.statisticsChanged.connect(self._set_statistics)
-            self._set_statistics("")
         self._set_progress(0)
         self._set_status("Starting ...")
         self.runningChanged.emit()

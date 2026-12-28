@@ -41,7 +41,7 @@ or down. Hints already there are replaced.
 and *Undo* takes back both. If there is only a usable name or only a usable location, *Accept* does only this. Folders
 are only moved.
 
-It uses the active templates of both modes, and a hint of its own which counts for both. The LLM is asked at least twice
+It uses the active templates of both modes, and a hint of its own, which only counts for the location. The LLM is asked at least twice
 per file: first for the locations of all files, then for their names.
 
 ## How Names works
@@ -89,11 +89,6 @@ Moving is safe: the file is copied, the SHA-256 of the copy is compared with the
 is removed. If anything fails, the source stays where it is. *Undo* works the same way.
 
 The LLM can only answer with folders which exist, or with "no suitable folder".
-
-**Keep folder** on a suggestion recreates the folder of the file below the suggested location, so files which belong
-together stay together: `Inbox/ProjectX/report.pdf` goes to `Clients/Acme/ProjectX/report.pdf`. The folder is created
-if it is missing. For a selected row the flag counts for all selected rows. This is the only case in which FNBL
-creates folders.
 
 The subfolders of a target are read once when adding it, and remembered in `~/.fnbl-application/structures`. After
 creating, renaming or deleting folders, use the refresh button of the target, or *Refresh All*, in the *Targets* dialog.
@@ -168,7 +163,7 @@ fnbl-application -f document.pdf --move   # move the file as well
 
 Settings, targets and the log (including all renames and moves, and the prompts and answers of the LLM) are in `~/.fnbl-application`.
 
-Add `--hint "client Acme"` to give a direction, and `--keep-folder` to keep the folder of the file.
+Add `--hint "client Acme"` to give a direction.
 
 ## Test
 

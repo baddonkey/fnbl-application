@@ -6,7 +6,6 @@ from pathlib import Path
 from PySide6.QtCore import Property, QAbstractTableModel, QModelIndex, Qt, Signal, Slot
 
 from fnbl_backend.content import IGNORED_FILES
-from fnbl_backend.mover import kept_folder
 from fnbl_backend.prompts import BOTH, LOCATIONS, NAMES
 
 FOLDER, OTHER = "Folder", "Other"
@@ -22,7 +21,6 @@ class FileItem:
     note: str = ""  # reason of the LLM, or an error
     failed: bool = False
     hint: str = ""  # direction for the LLM given by the user
-    keep_folder: bool = False  # recreate the folder of the file below the destination
 
     # The naming, independent of the location
     new_name: str = ""
@@ -30,7 +28,7 @@ class FileItem:
     name_failed: bool = False
     name_hint: str = ""
 
-    both_hint: str = ""  # for names and locations in one step
+    both_hint: str = ""  # for the location, when suggesting both in one step
 
     @property
     def type(self) -> str:
@@ -46,24 +44,8 @@ class FileItem:
         return not self.is_folder and self.new_name.strip() not in ("", self.path.name)
 
     @property
-    def can_keep_folder(self) -> bool:
-        # a folder keeps its name anyway
-        return not self.is_folder and self.destination is not None and bool(kept_folder(self.path, self.destination))
-
-    @property
-    def subfolder(self) -> str:
-        if self.keep_folder and self.can_keep_folder:
-            return kept_folder(self.path, self.destination)
-        return ""
-
-    @property
-    def full_location(self) -> str:
-        return f"{self.location}/{self.subfolder}" if self.subfolder else self.location
-
-    @property
     def movable(self) -> bool:
-        # with its folder kept, the file may already be in the right place
-        return self.destination is not None and self.destination / self.subfolder != self.path.parent
+        return self.destination is not None and self.destination != self.path.parent
 
 
 class FileTableModel(QAbstractTableModel):
@@ -84,8 +66,6 @@ class FileTableModel(QAbstractTableModel):
     NoteRole = Qt.ItemDataRole.UserRole + 3
     FailedRole = Qt.ItemDataRole.UserRole + 4
     MovableRole = Qt.ItemDataRole.UserRole + 5
-    KeepFolderRole = Qt.ItemDataRole.UserRole + 6
-    CanKeepFolderRole = Qt.ItemDataRole.UserRole + 7
     HintRole = Qt.ItemDataRole.UserRole + 8
     IsFolderRole = Qt.ItemDataRole.UserRole + 9
     NewNameRole = Qt.ItemDataRole.UserRole + 10
@@ -177,8 +157,6 @@ class FileTableModel(QAbstractTableModel):
             self.NoteRole: b"note",
             self.FailedRole: b"failed",
             self.MovableRole: b"movable",
-            self.KeepFolderRole: b"keepFolder",
-            self.CanKeepFolderRole: b"canKeepFolder",
             self.HintRole: b"hint",
             self.IsFolderRole: b"isFolder",
             self.NewNameRole: b"newName",
@@ -200,22 +178,18 @@ class FileTableModel(QAbstractTableModel):
         item = self._items[index.row()]
         match role:
             case Qt.ItemDataRole.DisplayRole:
-                better = item.new_name if self._mode == NAMES else item.full_location
+                better = item.new_name if self._mode == NAMES else item.location
                 return (item.path.name, item.type, self._hint(item), better, "")[index.column()]
             case self.FilenameRole:
                 return item.path.name
             case self.LocationRole:
-                return item.full_location
+                return item.location
             case self.NoteRole:
                 return item.note
             case self.FailedRole:
                 return item.failed
             case self.MovableRole:
                 return item.movable
-            case self.KeepFolderRole:
-                return item.keep_folder
-            case self.CanKeepFolderRole:
-                return item.can_keep_folder
             case self.IsFolderRole:
                 return item.is_folder
             case self.HintRole:
@@ -308,12 +282,6 @@ class FileTableModel(QAbstractTableModel):
             if item.path == old:
                 item.path = new
                 item.new_name, item.name_note, item.name_failed = "", note, False
-
-    def set_keep_folder(self, row: int, keep: bool):
-        item = self.item_at(row)
-        if item:
-            item.keep_folder = keep
-            self._row_changed(row)
 
     def _row_changed(self, row: int):
         self.dataChanged.emit(self.index(row, 0), self.index(row, self.COLUMNS - 1))

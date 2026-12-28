@@ -14,9 +14,6 @@ from fnbl_backend.structure_cache import StructureCache
 
 logger = logging.getLogger(__name__)
 
-# There is one hint for both, and "Hacks" may only be meant for the folder.
-SHARED_HINT = "this hint is for the folder and the filename, ignore what only concerns the folder"
-
 
 def load_targets(
     cache: StructureCache, targets: list[Target], cancelled=lambda: False, progress=lambda count: None
@@ -160,11 +157,8 @@ class BothWorker(LocationWorker):
     def __init__(self, *args, name_prompt: str, **options):
         super().__init__(*args, **options)
         self._name_prompt = name_prompt
-        self._to_name = [
-            (file, f"{hint} ({SHARED_HINT})" if hint.strip() else "")
-            for file, hint in self._files
-            if not file.is_dir()
-        ]
+        # The hint is only for the location, it would dominate the name.
+        self._to_name = [(file, "") for file, _ in self._files if not file.is_dir()]
 
     def _count(self) -> int:
         return len(self._files) + len(self._to_name)

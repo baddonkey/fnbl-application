@@ -1,4 +1,6 @@
+import json
 import time
+from types import SimpleNamespace
 
 import pytest
 from PySide6.QtCore import QUrl
@@ -92,6 +94,37 @@ def test_accept_renames_and_moves_in_one_step(env):
     assert not backend.canUndo
 
 
+def test_hint_of_both_is_only_for_the_location(env, monkeypatch):
+    backend, table, _, _, source, target = env
+    prompts = {}
+
+    class Client:
+        def chat(self, **request):
+            kind = next(iter(request["format"]["properties"].keys() & {"folder", "filename"}))
+            prompts[kind] = "".join(message["content"] for message in request["messages"])
+            answer = {"reason": "r", "folder": "NO_MATCH", "filename": "better.txt"}
+            return SimpleNamespace(message=SimpleNamespace(content=json.dumps(answer)))
+
+    monkeypatch.setattr("fnbl_backend.suggest.create_client", lambda url: Client())
+    (source / "0.txt").write_text("hello")
+    backend.refresh()
+    backend.setMode("both")
+    table.setHint(0, "Unmistakable")
+    backend.suggest([0])
+    wait(backend)
+    assert "Unmistakable" in prompts["folder"] and "Unmistakable" not in prompts["filename"]
+    assert table.item_at(0).new_name == "better.txt"
+
+
+def test_statistics_are_only_shown_for_suggestions(env):
+    backend = env[0]
+    backend._set_statistics("8,014 tokens in")
+    backend.refreshAllTargets()
+    assert backend.running and backend.statistics == ""
+    wait(backend)
+    assert backend.statistics == ""
+
+
 def test_accept_with_an_invalid_name_does_nothing(env):
     backend, table, _, _, source, target = env
     backend._suggested(source / "a.pdf", Suggestion(Folder("Records/Tax", target / "Tax"), "r"))
@@ -139,52 +172,6 @@ def test_targets_are_persisted_with_unique_names(env, tmp_path):
     assert loaded[1].description == "company files"
 
 
-def test_keep_folder_creates_it_and_undo_removes_it(env):
-    backend, table, _, _, source, target = env
-    tax = Folder("Records/Tax", target / "Tax")
-    for name in ("a.pdf", "b.pdf"):
-        backend._suggested(source / name, Suggestion(tax, "r"))
-    backend.keepFolder([0, 1], True)
-    assert table.data(table.index(0, 3)) == "Records/Tax/source"
-
-    backend.move([0, 1])
-    wait(backend)
-    kept = target / "Tax" / "source"
-    assert sorted(p.name for p in kept.iterdir()) == ["a.pdf", "b.pdf"]
-
-    backend.undo()
-    wait(backend)
-    assert (source / "a.pdf").exists() and (source / "b.pdf").exists()
-    assert not kept.exists() and (target / "Tax").is_dir()
-
-
-def test_undo_keeps_a_folder_which_existed_before(env):
-    backend, _, _, _, source, target = env
-    kept = target / "Tax" / "source"
-    kept.mkdir()
-    backend._suggested(source / "a.pdf", Suggestion(Folder("Records/Tax", target / "Tax"), "r"))
-    backend.keepFolder([0], True)
-    backend.move([0])
-    wait(backend)
-    backend.undo()
-    wait(backend)
-    assert kept.is_dir()
-
-
-def test_keep_folder_does_not_nest_or_move_in_place(env):
-    backend, table, _, _, source, target = env
-    same = target / "source"
-    same.mkdir()
-    backend._suggested(source / "a.pdf", Suggestion(Folder("Records/source", same), "r"))
-    assert not table.item_at(0).can_keep_folder
-
-    # source is below its own parent already
-    backend._suggested(source / "b.pdf", Suggestion(Folder("P", source.parent), "r"))
-    assert table.item_at(1).movable
-    backend.keepFolder([1], True)
-    assert not table.item_at(1).movable
-
-
 def test_target_is_read_when_added_and_on_refresh(env, tmp_path):
     backend, _, targets, _, _, target = env
     other = tmp_path / "Other"
@@ -215,20 +202,6 @@ def test_failed_refresh_keeps_the_known_structure(env):
     assert "not available" in targets.data(targets.index(0), targets.ErrorRole)
 
 
-def test_kept_folder_is_known_without_refresh(env):
-    backend, _, targets, _, source, target = env
-    backend.refreshAllTargets()
-    wait(backend)
-    backend._suggested(source / "a.pdf", Suggestion(Folder("Records/Tax", target / "Tax"), "r"))
-    backend.keepFolder([0], True)
-    backend.move([0])
-    wait(backend)
-    assert targets.cache.get(target).folders == ["Tax", "Tax/source"]
-    backend.undo()
-    wait(backend)
-    assert targets.cache.get(target).folders == ["Tax"]
-
-
 def test_move_whole_folder_and_undo(env):
     backend, table, targets, _, source, target = env
     (source / "Project" / "sub").mkdir(parents=True)
@@ -242,7 +215,6 @@ def test_move_whole_folder_and_undo(env):
 
     tax = Folder("Records/Tax", target / "Tax")
     backend._suggested(item.path, Suggestion(tax, "r"))
-    assert not item.can_keep_folder
     backend.move([0])
     wait(backend)
     assert (target / "Tax/Project/sub/x.txt").read_text() == "x"

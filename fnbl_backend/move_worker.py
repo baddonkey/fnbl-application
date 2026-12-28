@@ -17,7 +17,7 @@ class MoveCancelled(Exception):
 class MoveWorker(QThread):
     """Moves files and folders, or undoes it, outside of the GUI thread.
 
-    The jobs are (source, folder, subfolder, new name), or (original, current) with `undo`.
+    The jobs are (source, folder, new name), or (original, current) with `undo`.
     Without a folder a file is only renamed, without a new name only moved."""
 
     verb = "Moving and verifying"
@@ -52,11 +52,11 @@ class MoveWorker(QThread):
                 self.moved.emit(job[0], result)
             self.progressChanged.emit(int((number + 1) / len(self._jobs) * 100))
 
-    def _run_move(self, source: Path, folder: Path | None, subfolder: str, name: str = "") -> Path:
+    def _run_move(self, source: Path, folder: Path | None, name: str = "") -> Path:
         if folder is None:
             return rename_file(source, name)
         if not source.is_dir():
-            return move_file(source, folder, subfolder, name)
+            return move_file(source, folder, name)
         moved = move_folder(source, folder, self._ticker(source.name))
         self._update_cache(source, moved)
         return moved

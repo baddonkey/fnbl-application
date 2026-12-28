@@ -645,8 +645,6 @@ Page {
                         required property string note
                         required property bool failed
                         required property bool movable
-                        required property bool keepFolder
-                        required property bool canKeepFolder
                         required property string hint
                         required property bool isFolder
                         required property string newName
@@ -667,18 +665,8 @@ Page {
                             id: rowTapHandler
                             enabled: cell.column <= 1 || (cell.column === 3 && (!page.naming || cell.isFolder))
 
-                            function onCheckBox(eventPoint) {
-                                return keepBox.visible && eventPoint.position.x >= keepBox.x
-                            }
-
-                            onTapped: eventPoint => {
-                                if (!onCheckBox(eventPoint))
-                                    tableView.selectRow(cell.row, point.modifiers)
-                            }
-                            onDoubleTapped: eventPoint => {
-                                if (!onCheckBox(eventPoint))
-                                    backend.openFile(cell.row)
-                            }
+                            onTapped: tableView.selectRow(cell.row, point.modifiers)
+                            onDoubleTapped: backend.openFile(cell.row)
                         }
 
                         HoverHandler {
@@ -686,7 +674,7 @@ Page {
                         }
 
                         ToolTip.delay: 600
-                        ToolTip.visible: hover.hovered && (column === 0 || column === 3) && !keepBox.hovered
+                        ToolTip.visible: hover.hovered && (column === 0 || column === 3)
                         ToolTip.text: page.naming ? (column === 3 && nameNote ? newName + "\n" + nameNote : filename)
                             : column === 0 || !note ? filename : location + "\n" + note
 
@@ -795,7 +783,7 @@ Page {
                                 ToolTip.text: qsTr("Drag up or down to copy the hint to other rows")
                             }
 
-                            placeholderText: page.both ? qsTr("optional, e.g. client Acme, use the invoice number")
+                            placeholderText: page.both ? qsTr("optional, for the location, e.g. client Acme")
                                 : page.naming ? qsTr("optional, e.g. use the invoice number") : qsTr("optional, e.g. client Acme")
                             selectByMouse: true
                             maximumLength: 300
@@ -869,7 +857,7 @@ Page {
                             visible: cell.column === 3 && !page.naming
                             anchors.fill: parent
                             anchors.leftMargin: tableView.sideBySide ? cell.width / 2 + 10 : 10
-                            anchors.rightMargin: keepBox.visible ? keepBox.width + 16 : 10
+                            anchors.rightMargin: 10
                             anchors.topMargin: cell.halved ? cell.height / 2 + 3 : cell.fieldMargin - 2
                             anchors.bottomMargin: cell.halved ? 6 : cell.fieldMargin - 2
                             spacing: 0
@@ -894,32 +882,6 @@ Page {
                                 opacity: cell.failed ? 1 : 0.7
                                 color: cell.failed && !cell.selected ? "#e57373" : cell.textColor
                             }
-                        }
-
-                        CheckBox {
-                            id: keepBox
-                            objectName: "keepBox"
-                            visible: cell.column === 3 && !page.naming && cell.canKeepFolder
-                            anchors.right: parent.right
-                            anchors.rightMargin: 8
-                            anchors.verticalCenter: parent.verticalCenter
-                            anchors.verticalCenterOffset: cell.halved ? cell.height / 4 : 0
-                            text: qsTr("Keep folder")
-                            palette.windowText: cell.textColor
-                            checked: cell.keepFolder
-
-                            indicator: CheckIndicator {
-                                box: keepBox
-                                color: cell.textColor
-                            }
-
-                            onToggled: {
-                                // for a selected row it counts for the whole selection
-                                backend.keepFolder(cell.selected ? page.selectedRows() : [cell.row], checked)
-                                checked = Qt.binding(() => cell.keepFolder)
-                            }
-                            ToolTip.visible: hovered
-                            ToolTip.text: qsTr("Move the file into a folder with the same name as its current one, below the suggested location")
                         }
 
                         // Column 4: actions
