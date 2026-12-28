@@ -5,6 +5,8 @@ All notable changes of FNBL. The versions follow [semantic versioning](https://s
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-28
+
 - FNBL also supports macOS, and is tested there.
 - macOS: moving keeps the tags and comments of the Finder, resource forks and the creation date. They were lost before.
 - macOS: bundles like `Demo.app` or `Letter.pages` are not offered as locations anymore, and open with their application.
