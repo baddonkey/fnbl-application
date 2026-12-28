@@ -6,7 +6,6 @@ At every moment at least one complete copy exists. Existing files are never over
 import hashlib
 import logging
 import os
-import shutil
 import stat
 import sys
 import time
@@ -14,7 +13,7 @@ import uuid
 from pathlib import Path
 from typing import Callable
 
-from fnbl_backend.macos import copy_attributes, refuse_locked, set_creation_date
+from fnbl_backend.macos import copy_attributes, copy_file, copy_stat, refuse_locked, set_creation_date
 
 logger = logging.getLogger(__name__)
 
@@ -66,13 +65,13 @@ def undo_move(original: Path, current: Path) -> Path:
 def copy_verified(source: Path, copy: Path) -> str:
     """Copy a file with its dates and attributes, and compare the SHA-256. Returns the checksum."""
     before = source.stat()
-    shutil.copy2(source, copy)
+    copy_file(source, copy)
     _flush(copy)
     expected, actual = sha256(source), sha256(copy)
     if expected != actual:
         raise VerificationError(f"The SHA-256 of the copy differs. {source.name} was not moved.")
-    copy_attributes(source, copy)  # before copystat, which may make it read-only
-    shutil.copystat(source, copy)
+    copy_attributes(source, copy)  # before copy_stat, which may make it read-only
+    copy_stat(source, copy)
     keep_times(before, copy)
     return expected
 
@@ -149,7 +148,7 @@ def _reserve(path: Path, rename: bool) -> Path:
 
 def _flush(path: Path):
     """Write the file to the disk, not only to the cache of the system."""
-    path.chmod(path.stat().st_mode | stat.S_IWRITE)  # copystat restores the mode
+    path.chmod(path.stat().st_mode | stat.S_IWRITE)  # copy_stat restores the mode
     with path.open("rb+") as file:
         os.fsync(file.fileno())
 

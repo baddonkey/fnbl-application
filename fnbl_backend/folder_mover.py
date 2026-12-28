@@ -9,7 +9,7 @@ import uuid
 from pathlib import Path
 from typing import Callable
 
-from fnbl_backend.macos import copy_attributes, refuse_locked
+from fnbl_backend.macos import copy_attributes, copy_stat, refuse_locked
 from fnbl_backend.mover import VerificationError, copy_verified, keep_times, patiently
 
 logger = logging.getLogger(__name__)
@@ -108,7 +108,7 @@ def _copy(source: Path, part: Path, entries: dict, tick: Tick):
     # last, as writing into a folder changes its dates; children before their parents
     for name in [*reversed(folders), ""]:
         copy_attributes(source / name, part / name)
-        shutil.copystat(source / name, part / name)
+        copy_stat(source / name, part / name)
         keep_times((source / name).stat(), part / name)
 
 

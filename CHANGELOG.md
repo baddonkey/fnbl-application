@@ -9,6 +9,7 @@ All notable changes of FNBL. The versions follow [semantic versioning](https://s
 - macOS: moving keeps the tags and comments of the Finder, resource forks and the creation date. They were lost before.
 - macOS: bundles like `Demo.app` or `Letter.pages` are not offered as locations anymore, and open with their application.
   Refresh your targets once if they contain some.
+- macOS: files from iCloud can be moved to network drives. It failed with "Invalid argument" before.
 - macOS: files locked in the Finder are refused with a clear message, and leave no hidden copy behind.
 - The filter for filenames finds names with accents, no matter how they are stored.
 
