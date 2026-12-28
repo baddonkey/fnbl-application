@@ -115,6 +115,19 @@ def test_add_a_name_template_in_the_settings(ui):  # noqa: F811
     assert combo.property("displayText") == "inv"
 
 
+def test_change_the_limits_in_the_settings(ui):  # noqa: F811
+    dialog = ui.view.rootObject().findChild(QObject, "settingsDialog")
+    dialog.metaObject().invokeMethod(dialog, "open")
+    QTest.qWait(500)
+    assert visible(ui, "tokenLimitBox")[0].property("value") == 65536
+    box = visible(ui, "folderLimitBox")[0]
+    # typed, but the field was not left
+    box.property("contentItem").setProperty("text", "3000")
+    dialog.metaObject().invokeMethod(dialog, "accept")
+    QTest.qWait(500)
+    assert (ui.settings.folderLimit, ui.settings.tokenLimit) == (3000, 65536)
+
+
 def test_change_the_levels_of_a_target(ui, tmp_path):  # noqa: F811
     from PySide6.QtCore import QUrl
 

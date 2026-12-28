@@ -40,7 +40,15 @@ class SuggestWorker(QThread):
     suggested = Signal(object, object)  # Path, Suggestion or filename
     failed = Signal(object, str)  # Path, message
 
-    def __init__(self, files: list[tuple[Path, str]], url: str, model: str, prompt: str, parent=None):
+    def __init__(
+        self,
+        files: list[tuple[Path, str]],
+        url: str,
+        model: str,
+        prompt: str,
+        max_context: int,
+        parent=None,
+    ):
         super().__init__(parent)
         self.error = ""
         self.cancelled = False
@@ -48,6 +56,7 @@ class SuggestWorker(QThread):
         self._url = url
         self._model = model
         self._prompt = prompt
+        self._max_context = max_context
 
     def _create(self) -> Locator | Namer:
         raise NotImplementedError
@@ -89,15 +98,22 @@ class SuggestWorker(QThread):
 class NameWorker(SuggestWorker):
     def _create(self) -> Namer:
         return Namer(
-            create_client(self._url), self._model, self._prompt, self.isInterruptionRequested
+            create_client(self._url),
+            self._model,
+            self._prompt,
+            self.isInterruptionRequested,
+            self._max_context,
         )
 
 
 class LocationWorker(SuggestWorker):
-    def __init__(self, *args, targets: list[Target], cache: StructureCache, parent=None):
+    def __init__(
+        self, *args, targets: list[Target], cache: StructureCache, folder_limit: int, parent=None
+    ):
         super().__init__(*args, parent=parent)
         self._targets = targets
         self._cache = cache
+        self._folder_limit = folder_limit
 
     def _create(self) -> Locator:
         roots = load_targets(
@@ -113,4 +129,6 @@ class LocationWorker(SuggestWorker):
             self._targets,
             roots,
             self.isInterruptionRequested,
+            self._folder_limit,
+            self._max_context,
         )

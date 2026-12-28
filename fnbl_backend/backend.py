@@ -226,9 +226,14 @@ class Backend(QObject):
         worker.failed.connect(self._name_failed)
         self._start(worker, self._suggest_finished)
 
-    def _llm(self, mode: str) -> tuple[str, str, str]:
+    def _llm(self, mode: str) -> tuple[str, str, str, int]:
         settings = self._settings
-        return settings.ollamaUrl, settings.modelName, settings.prompt_text(mode)
+        return (
+            settings.ollamaUrl,
+            settings.modelName,
+            settings.prompt_text(mode),
+            settings.tokenLimit,
+        )
 
     @Slot(object, object)
     def _name_suggested(self, file: Path, name: str):
@@ -292,6 +297,7 @@ class Backend(QObject):
             *self._llm(LOCATIONS),
             targets=self._targets.targets,
             cache=self._targets.cache,
+            folder_limit=self._settings.folderLimit,
             parent=self,
         )
         worker.suggested.connect(self._suggested)

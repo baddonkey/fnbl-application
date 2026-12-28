@@ -116,6 +116,19 @@ def test_prompts_of_fnbn_are_taken_over_once(tmp_path, qt_app):
     assert fnbn.read_bytes() == before
 
 
+def test_limits_are_saved_and_kept_within_their_range(tmp_path, qt_app):
+    path = tmp_path / "settings.json"
+    settings = Settings(path)
+    assert (settings.folderLimit, settings.tokenLimit) == (600, 65536)
+    settings.saveLimits(3000, 131072)
+    assert (Settings(path).folderLimit, Settings(path).tokenLimit) == (3000, 131072)
+    settings.saveLimits(1, 10**9)
+    assert (settings.folderLimit, settings.tokenLimit) == (50, 262144)
+    path.write_text(json.dumps({"folderLimit": "many", "tokenLimit": None}))
+    settings = Settings(path)
+    assert (settings.folderLimit, settings.tokenLimit) == (600, 65536)
+
+
 def test_templates_are_separate_and_default_cannot_be_lost(tmp_path, qt_app):
     settings = Settings(tmp_path / "settings.json")
     settings.save("u", "m", [{"name": "Invoices", "value": "I"}], [])

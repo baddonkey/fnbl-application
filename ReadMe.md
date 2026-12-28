@@ -88,8 +88,14 @@ creating, renaming or deleting folders, use the refresh button of the target, or
 **Levels** limits per target how deep the LLM looks: 5 levels of subfolders by default, so it does not get lost in deep
 folders like unpacked software. Changing it needs no refresh. You can still choose a deeper folder yourself.
 
-Structures with more than 250 folders do not fit into one request. They are walked top-down: first the upper
-levels, then the subfolders of the chosen folder. This takes additional requests per file.
+Structures with more than 600 folders do not fit into one request. They are walked top-down: first the upper
+levels, then the subfolders of the chosen folder. This takes additional requests per file. Folders matching the hint
+are offered first, wherever they are; they get up to a quarter of the list.
+
+Both limits are in the settings: the **folders** per request, and the **tokens** (the context size `num_ctx`, 65536 by
+default). FNBL sends the context size with every request, so the one configured in Ollama does not matter. It only asks
+for as much as a prompt needs, and offers fewer folders if they would exceed the tokens. More tokens need more memory on
+the computer running Ollama.
 
 Templates can use these placeholders: `{structure}`, `{text}`, `{filename}` and `{hint}`.
 
@@ -135,7 +141,7 @@ fnbl-application -f document.pdf          # only print the suggestion
 fnbl-application -f document.pdf --move   # move the file as well
 ```
 
-Settings, targets and the log (including all renames and moves) are in `~/.fnbl-application`.
+Settings, targets and the log (including all renames and moves, and the prompts and answers of the LLM) are in `~/.fnbl-application`.
 
 Add `--hint "client Acme"` to give a direction, and `--keep-folder` to keep the folder of the file.
 

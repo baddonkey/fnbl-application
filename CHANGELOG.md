@@ -5,6 +5,12 @@ All notable changes of FNBL. The versions follow [semantic versioning](https://s
 
 ## [Unreleased]
 
+- The folder limit per request is a setting now, with a default of 600 instead of 250.
+- The maximum number of tokens is a setting now, with a default of 65536 instead of 32768.
+- Folders matching the hint are offered to the LLM first, no matter where they are in the structure.
+- The LLM is told which folders have more subfolders than listed, so it can look into them.
+- The log contains the prompts sent to the LLM, not only its answers.
+
 ## [0.1.2] - 2026-12-27
 
 - The manual explains how moves are checked by SHA-256.

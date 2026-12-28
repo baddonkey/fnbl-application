@@ -5,6 +5,8 @@ from pathlib import Path
 from PySide6.QtCore import Property, QObject, Signal, Slot
 from PySide6.QtGui import QFont, QFontDatabase
 
+from fnbl_backend.llm import MAX_CONTEXT
+from fnbl_backend.locator import FOLDER_BUDGET
 from fnbl_backend.prompts import (
     BUILT_IN,
     DEFAULT,
@@ -17,6 +19,9 @@ from fnbl_backend.structure import DEFAULT_LEVELS, Target
 
 logger = logging.getLogger(__name__)
 
+# Smallest and largest value. Below 8192 tokens there is hardly any room for folders.
+LIMITS = {"folderLimit": (50, 5000), "tokenLimit": (8192, 262144)}
+
 
 class Settings(QObject):
     settingsChanged = Signal()
@@ -24,6 +29,8 @@ class Settings(QObject):
     DEFAULTS = {
         "ollamaUrl": "http://localhost:11434",
         "modelName": "qwen3-vl:4b-instruct-q8_0",
+        "folderLimit": FOLDER_BUDGET,
+        "tokenLimit": MAX_CONTEXT,
         "mode": LOCATIONS,
         "namePrompts": [],
         "namePrompt": DEFAULT,
@@ -50,6 +57,9 @@ class Settings(QObject):
                 # do not overwrite a broken file with the defaults on the next save
                 self._path.replace(self._path.with_suffix(".json.broken"))
 
+        for key in LIMITS:
+            self._values[key] = self._limited(key, self._values[key])
+
         names, locations = self._values["namePrompts"], self._values["locationPrompts"]
         if not names and fnbn_path:
             names = import_from_fnbn(fnbn_path)
@@ -65,6 +75,23 @@ class Settings(QObject):
     @Property(str, notify=settingsChanged)
     def modelName(self) -> str:
         return self._values["modelName"]
+
+    def _limited(self, key: str, value) -> int:
+        smallest, largest = LIMITS[key]
+        try:
+            return max(smallest, min(largest, int(value)))
+        except (TypeError, ValueError, OverflowError):
+            return self.DEFAULTS[key]
+
+    @Property(int, notify=settingsChanged)
+    def folderLimit(self) -> int:
+        """Folders per request."""
+        return self._values["folderLimit"]
+
+    @Property(int, notify=settingsChanged)
+    def tokenLimit(self) -> int:
+        """The largest context Ollama is asked for."""
+        return self._values["tokenLimit"]
 
     @Property(str, notify=settingsChanged)
     def mode(self) -> str:
@@ -126,6 +153,13 @@ class Settings(QObject):
             locationPrompts=locations,
             namePrompt=active("namePrompt", names),
             locationPrompt=active("locationPrompt", locations),
+        )
+
+    @Slot(int, int)
+    def saveLimits(self, folderLimit: int, tokenLimit: int):
+        self._store(
+            folderLimit=self._limited("folderLimit", folderLimit),
+            tokenLimit=self._limited("tokenLimit", tokenLimit),
         )
 
     @property

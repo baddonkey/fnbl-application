@@ -12,7 +12,7 @@ from fnbl_backend.content import Content, extract_content
 from fnbl_backend.locator import NO_MATCH, Cancelled, Locator, build_prompt
 from fnbl_backend.mover import move_file, undo_move
 from fnbl_backend.prompts import DEFAULT_LOCATION_PROMPT as DEFAULT_PROMPT
-from fnbl_backend.structure import Target, scan_target, visible_folders
+from fnbl_backend.structure import Target, matching_folders, scan_target, visible_folders
 from tests.pdf import write_pdf
 
 
@@ -68,6 +68,76 @@ def test_llm_gets_structure_of_all_targets(tmp_path):
     prompt = client.requests[0]["messages"][0]["content"]
     for expected in ("my own papers", "- Private/Tax/2024", "- Company/Invoices", "doc.pdf", "hello"):
         assert expected in prompt
+
+
+def test_prompt_and_answer_are_logged(tmp_path, caplog):
+    caplog.set_level("INFO", logger="fnbl_backend.llm")
+    client = FakeClient("A/b")
+    suggest(client, [make_target(tmp_path, "A", "b")])
+    prompt = client.requests[0]["messages"][0]["content"]
+    assert f"Prompt: {prompt}" in caplog.messages
+    assert any(message.startswith("Answer: ") for message in caplog.messages)
+
+
+def offered(client, number=0):
+    return client.requests[number]["format"]["properties"]["folder"]["enum"]
+
+
+@pytest.mark.parametrize("hint", ["Hacks", "hack", "Security/Hacks"])
+def test_folder_matching_the_hint_is_offered_first(tmp_path, hint):
+    folders = [f"d{i:02}/s{j}" for i in range(12) for j in range(8)]
+    more = [f"Security/x{j}" for j in range(8)]
+    target = make_target(tmp_path, "A", *folders, "Security/Hacks", "Security/Other", *more)
+    client = FakeClient("A/Security/Hacks")
+    locator = Locator(client, "m", DEFAULT_PROMPT, [target], [scan_target(target)], budget=20)
+    suggestion = locator.suggest(Path("doc.pdf"), Content(text="hello"), hint)
+    assert suggestion.folder.label == "A/Security/Hacks" and len(client.requests) == 1
+    assert "A/Security/Other" not in offered(client)
+    assert "- A/Security (more subfolders)" in client.requests[0]["messages"][0]["content"]
+
+
+def test_better_matches_of_the_hint_come_first(tmp_path):
+    target = make_target(tmp_path, "A", "Clients", "Clients/Acme", "Old/Acme", "Client list")
+    found = matching_folders([scan_target(target)], "client Acme")
+    assert found[0][-1].label == "A/Clients/Acme"
+    assert matching_folders([scan_target(target)], "") == []
+
+
+def test_common_word_in_the_hint_does_not_push_out_the_rest(tmp_path):
+    folders = [f"d{i}/client {j}" for i in range(8) for j in range(8)]
+    roots = [scan_target(make_target(tmp_path, "A", *folders))]
+    shown = [folder.label for folder in visible_folders(roots, 20, "client")]
+    assert len(shown) <= 20 and all(f"A/d{i}" in shown for i in range(8))
+
+
+def test_partly_shown_folder_is_looked_into(tmp_path):
+    folders = [f"d{i:02}/s{j}" for i in range(12) for j in range(8)]
+    more = [f"Security/x{j}" for j in range(8)]
+    target = make_target(tmp_path, "A", *folders, "Security/Hacks", "Security/Other", *more)
+    client = FakeClient("A/Security/Other", "A/Security")
+    locator = Locator(client, "m", DEFAULT_PROMPT, [target], [scan_target(target)], budget=20)
+    suggestion = locator.suggest(Path("doc.pdf"), Content(text="hello"), "Hacks")
+    assert suggestion.folder.label == "A/Security/Other" and len(client.requests) == 2
+
+
+def test_complete_structure_has_no_marks(tmp_path):
+    client = FakeClient("A/b")
+    suggest(client, [make_target(tmp_path, "A", "b/c")])
+    assert "more subfolders" not in client.requests[0]["messages"][0]["content"]
+
+
+def test_fewer_folders_are_offered_if_the_tokens_do_not_suffice(tmp_path):
+    folders = [f"{i:03} {'x' * 40}" for i in range(400)]
+    target = make_target(tmp_path, "A", *folders)
+    client = FakeClient(f"A/{folders[399]}")
+    locator = Locator(
+        client, "m", DEFAULT_PROMPT, [target], [scan_target(target)], budget=600, max_context=8192
+    )
+    suggestion = locator.suggest(Path("doc.pdf"), Content(text="x" * 3000))
+    assert suggestion.folder.label == f"A/{folders[399]}" and len(client.requests) > 1
+    for request in client.requests:
+        assert request["options"]["num_ctx"] == 8192
+        assert len(request["messages"][0]["content"]) / 2.5 + 512 + 2048 <= 8192
 
 
 def test_no_match(tmp_path):

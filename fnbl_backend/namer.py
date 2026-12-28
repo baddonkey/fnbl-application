@@ -8,7 +8,7 @@ from typing import Callable
 import ollama
 
 from fnbl_backend.content import Content
-from fnbl_backend.llm import Cancelled, Llm
+from fnbl_backend.llm import MAX_CONTEXT, Cancelled, Llm
 
 MAX_LENGTH = 120
 RESERVED = {"con", "prn", "aux", "nul"} | {f"{n}{i}" for n in ("com", "lpt") for i in range(1, 10)}
@@ -22,8 +22,9 @@ class Namer:
         model: str,
         prompt: str,
         cancelled: Callable[[], bool] = lambda: False,
+        max_context: int = MAX_CONTEXT,
     ):
-        self._llm = Llm(client, model)
+        self._llm = Llm(client, model, max_context)
         self._prompt = prompt
         self._cancelled = cancelled
 

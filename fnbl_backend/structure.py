@@ -2,7 +2,9 @@
 
 import logging
 import os
+import re
 import time
+import unicodedata
 from collections import deque
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -84,20 +86,64 @@ def scan_target(
     return root
 
 
-def visible_folders(roots: list[Folder], budget: int) -> list[Folder]:
+def _words(text: str) -> list[str]:
+    return re.findall(r"[^\W_]+", unicodedata.normalize("NFC", text).casefold())
+
+
+def matching_folders(roots: list[Folder], hint: str) -> list[list[Folder]]:
+    """The folders whose name contains words of the hint, best first, each as the path
+    from its root. Words of 4 and more letters also match parts: "Hack" finds "Hacks"."""
+    wanted = set(_words(hint))
+    if not wanted:
+        return []
+
+    def matches(name: str) -> tuple[set[str], set[str]]:
+        words = _words(name)
+        exact = wanted.intersection(words)
+        partial = {
+            want
+            for want in wanted - exact
+            for word in words
+            if (len(want) >= 4 and want in word) or (len(word) >= 4 and want.startswith(word))
+        }
+        return exact, partial
+
+    found = []
+    stack = [([root], frozenset()) for root in reversed(roots)]
+    while stack:
+        path, above = stack.pop()
+        exact, partial = matches(path[-1].label.rsplit("/", 1)[-1])
+        if exact or partial:
+            # "Security/Hacks" prefers the Hacks below Security to other ones
+            context = len(above - exact - partial)
+            found.append(((-len(exact), -len(partial), -context, len(path)), path))
+        above = above | exact | partial
+        stack.extend(([*path, child], above) for child in reversed(path[-1].children))
+    found.sort(key=lambda match: match[0])
+    return [path for _, path in found]
+
+
+def visible_folders(roots: list[Folder], budget: int, hint: str = "") -> list[Folder]:
     """The upper levels of the trees, limited to about `budget` folders.
 
-    Goes breadth first and shows either all children of a folder or none. A single
-    root always shows its children, even when they exceed the budget, so that
+    Folders matching the hint come first, together with their parents. They get at most
+    a quarter of the budget, as a common word may match hundreds of folders.
+
+    The rest goes breadth first and shows either all children of a folder or none. A
+    single root always shows its children, even when they exceed the budget, so that
     descending into a folder always makes progress.
     """
     shown = set(roots)
+    for path in matching_folders(roots, hint):
+        if len(shown.union(path)) <= len(roots) + budget // 4:
+            shown.update(path)
+
     queue = deque(roots)
 
     while queue:
         folder = queue.popleft()
         forced = len(roots) == 1 and folder is roots[0]
-        if forced or len(shown) + len(folder.children) <= budget:
+        if forced or len(shown.union(folder.children)) <= budget:
             shown.update(folder.children)
             queue.extend(folder.children)
 

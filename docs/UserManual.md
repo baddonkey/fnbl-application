@@ -195,6 +195,14 @@ A target is the main folder of a filing structure, for example one for the offic
 
 ## 9. Settings and templates
 
+The tab *General* contains the address of Ollama, the model, and two limits:
+
+* **Maximum number of folders per request**: how many folders the LLM can choose from at once. If your targets have
+  more, FNBL offers the upper levels first, and then the subfolders of the chosen folder. Folders matching your hint
+  come first. A higher number needs fewer requests, but small models choose less reliably from long lists.
+* **Maximum number of tokens**: how much the LLM can read at once. FNBL only uses as many as needed, and offers fewer
+  folders if they do not fit. Choose a lower number if the computer running Ollama has too little memory.
+
 A template contains the instructions for the LLM. *Names* and *Locations* have their own templates, each with its own tab
 in the settings. Choose the one to use in the toolbar.
 
@@ -230,7 +238,7 @@ If a file cannot be read this way, the LLM only gets its filename. A hint is esp
 | **Ollama: model ... not found** | Check the name of the model in the settings, or install it with `ollama pull` |
 | The first suggestion takes long | Ollama has to load the model first. The following ones are faster |
 | Bad locations | Add descriptions to the targets, give a hint, or choose fewer levels |
-| A new folder is never suggested | Refresh the target in *Targets*, or choose more levels |
+| A folder is never suggested | Refresh the target in *Targets*, choose more levels, or use a word of its name as the hint |
 | Names are too long, or have the wrong format | Change the template for names |
 | **Target "..." is not available** | Connect the drive or network, then try again |
 | **The folder is in use** | Close the files of this folder in other programs, then move it again |
@@ -238,3 +246,4 @@ If a file cannot be read this way, the LLM only gets its filename. A hint is esp
 | A folder like `.fnbl-1a2b3c4d` is left over | A move was interrupted, for example by a power cut. **Look into it before you delete it, it may contain your original files** |
 
 FNBL logs all renames and moves in the file `app.log`, in the folder `.fnbl-application` of your user folder.
+The log also contains every prompt sent to the LLM, including the text taken from the document, and the answer to it.

@@ -19,12 +19,28 @@ Dialog {
     onAboutToShow: {
         ollamaUrlField.text = settings.ollamaUrl
         modelNameField.text = settings.modelName
+        folderLimitBox.value = settings.folderLimit
+        tokenLimitBox.value = settings.tokenLimit
         nameEditor.load(settings.namePrompts, settings.namePrompt)
         locationEditor.load(settings.locationPrompts, settings.locationPrompt)
     }
 
-    onAccepted: settings.save(ollamaUrlField.text, modelNameField.text,
-                              nameEditor.templates, locationEditor.templates)
+    onAccepted: {
+        settings.save(ollamaUrlField.text, modelNameField.text,
+                      nameEditor.templates, locationEditor.templates)
+        settings.saveLimits(folderLimitBox.typed(), tokenLimitBox.typed())
+    }
+
+    component LimitBox: SpinBox {
+        editable: true
+        Layout.preferredWidth: 160
+        textFromValue: value => String(value)
+        valueFromText: text => parseInt(text) || value
+        ToolTip.visible: hovered
+
+        // Also what was typed without leaving the field
+        function typed() { return valueFromText(contentItem.text) }
+    }
 
     ColumnLayout {
         anchors.fill: parent
@@ -68,6 +84,32 @@ Dialog {
                     Layout.fillWidth: true
                     placeholderText: "qwen3-vl:4b-instruct-q8_0"
                     selectByMouse: true
+                }
+
+                Label {
+                    text: qsTr("Maximum number of folders per request")
+                }
+
+                LimitBox {
+                    id: folderLimitBox
+                    objectName: "folderLimitBox"
+                    from: 50
+                    to: 5000
+                    stepSize: 50
+                    ToolTip.text: qsTr("Larger structures take several requests. Small models choose less reliably from long lists.")
+                }
+
+                Label {
+                    text: qsTr("Maximum number of tokens (context size)")
+                }
+
+                LimitBox {
+                    id: tokenLimitBox
+                    objectName: "tokenLimitBox"
+                    from: 8192
+                    to: 262144
+                    stepSize: 4096
+                    ToolTip.text: qsTr("More tokens need more memory on the computer running Ollama. Only as many as needed are used.")
                 }
 
                 Item {
