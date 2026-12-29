@@ -122,7 +122,7 @@ def card(step,t,d):
     if c=='title':
         poster(im,t,('Files Need Better Locations',1.6),small=(('Getting started',2.4),('All files, people and companies in this video are invented. The suggestions are examples.',3))); caption(im,step,t)
     elif c=='outro':
-        poster(im,t,('Windows  ·  Linux',.4),.8,(('Early alpha: keep a backup, and try it with copies first',1.5),('User manual: Help menu  ·  Free and open source, MIT licence',5.6)),pop=False); caption(im,step,t)
+        poster(im,t,('Windows  ·  macOS  ·  Linux',.4),.8,(('Early alpha: keep a backup, and try it with copies first',1.5),('User manual: Help menu  ·  Free and open source, MIT licence',5.6)),pop=False); caption(im,step,t)
     elif c=='hook':
         messy(im,t); a=out((t-SAY['r_hook']['cues'][1][0])/.3)
         if a>0:
@@ -141,7 +141,7 @@ def card(step,t,d):
                     u=((q/7+t*.35)%1); x=x1+(x2-x1)*(.0+u); y=y1+(y2-y1)*u; r=7; ImageDraw.Draw(im,'RGBA').ellipse((x-r,y-r,x+r,y+r),fill=(255,176,90,int(220*b)))
         for i,s in enumerate(('Your documents','FNBL','Ollama')): pill(im,s,*pts[i],46,(38,110,220,255) if i==1 else (50,62,92,255),alpha=out((t-.5-.25*i)/.3),scale=.85+.15*out((t-.5-.25*i)/.3))
     elif c=='cta':
-        poster(im,t,('Windows  ·  Linux',.6),1.5,(('Free and open source, MIT licence',1.7),('Early alpha: keep a backup. Demo with invented files, sped up.',2.2)))
+        poster(im,t,('Windows  ·  macOS  ·  Linux',.6),1.5,(('Free and open source, MIT licence',1.7),('Early alpha: keep a backup. Demo with invented files, sped up.',2.2)))
     return im
 def reel_over(im):
     if TALL: put(im,logo(250),W/2-130,185); text(im,(W/2+10,195),'FNBL',heavy(110),anchor='lm')

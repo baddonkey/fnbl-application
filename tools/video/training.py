@@ -41,7 +41,7 @@ r.step('t_loc3',cam=(870,330,1000)); r.move(ui.center(ui.cell_item(row(n3),3),.3
 up=row(n3)-1
 r.step('t_loc4',cam=(870,330,1000)); r.cue(1); h=ui.in_cell(row(n3),2,'fillHandle'); r.move(h); x,y=r.pos; QTest.mousePress(ui.view,Qt.LeftButton,Qt.NoModifier,QPoint(int(x),int(y))); y2=ui.center(ui.cell_item(up,2))[1]
 r.move((x,y2),1.0); r.hold(.5); QTest.mouseRelease(ui.view,Qt.LeftButton,Qt.NoModifier,QPoint(int(x),int(y2))); ui.pause(60); r.snap()
-r.step('t_loc5',cam=(990,300,900)); r.at(.45); c=ui.cell_item(row(n3),4); cx,cy=ui.center(c,1,.5); r.move((cx-24,cy)); ui.pause(200); r.snap(); r.highlight(cx-42,cy-20,36,40,3.2)
+r.step('t_loc5',cam=(990,300,900)); r.at(.25); c=ui.cell_item(row(n3),4); cx,cy=ui.center(c,1,.5); r.move((cx-24,cy)); ui.pause(200); r.snap(); r.highlight(cx-42,cy-20,36,40,3.2)
 r.step('t_loc6'); r.click(r.button('Move Selected'),after=.6); r.move((700,560)); expect('6 moved')
 r.step('t_loc7'); r.cue(1); r.click(r.button('Undo Move'),after=.6); r.cue(2)
 r.click(r.button('Undo Rename'),after=.4); r.click(r.button('Undo Rename'),after=.4); print(ui.backend.message,[ui.table.filenameAt(i) for i in range(ui.table.rowCount())],flush=True)
@@ -54,7 +54,7 @@ for i in range(1,5): r.snap(1,i)
 QTest.mouseClick(ui.view,Qt.RightButton,Qt.NoModifier,QPoint(int(x),int(y)))
 for i in range(5,13): ui.pause(33); r.snap(1,i)
 item=lambda t:next(i for i in ui.items() if i.objectName()==t and i.isVisible())
-r.move(item('openLocationItem')); r.at(.52); r.move(item('deleteItem')); r.hold(.8); r.finish(); r.audio=0
+r.move(item('openLocationItem')); r.at(.42); r.move(item('deleteItem')); r.hold(.8); r.finish(); r.audio=0
 QTest.keyClick(ui.view,Qt.Key_Escape); ui.pause(200)
 r.step('t_menu2'); r.at(.45); r.click(r.obj('refreshButton'))
 r.step('t_both1',chapter=7); r.at(.6); r.click(r.obj('bothButton')); 
