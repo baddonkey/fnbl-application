@@ -63,4 +63,8 @@ r.click(r.button('Suggest Selected'),after=0); r.work()
 r.step('t_both3'); r.move((900,300),1); r.at(.35); r.click(r.button('Accept Selected'),after=.6); expect('6 accepted')
 r.step('t_set1',chapter=8); r.cue(1); r.click(r.gear()); tabs=r.obj('settingsTabs'); r.click(ui.center(tabs,.5)); r.move(r.button('Add Copy'))
 r.step('t_set2',cam=(720,400,1000)); r.click(ui.center(r.obj('settingsTabs'),.17)); r.move(r.obj('blacklistField'))
+r.step('t_set3'); r.at(.3); r.move(ui.center(r.obj('commandBox'),.02)); r.cue(1); r.click(); r.at(.8); r.click(r.button('OK')); assert bk.file_manager().on
+r.step('t_set4',card='menu'); make_files(WORK/'Inbox')
+ui.open_files(DOCS); ui.backend.suggest_all(); Llm.delay=.5
+r.pos=(1040,560); r.step('t_set5'); r.work(); r.cue(1); r.move(r.button('Rename Selected'))
 r.step('t_outro',card='outro'); r.save(); os._exit(0)

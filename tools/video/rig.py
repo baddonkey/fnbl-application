@@ -133,6 +133,15 @@ import fnbl_backend.settings as st
 st.QFontDatabase = N(SystemFont=N(FixedFont=0), systemFont=lambda _: QFont('Consolas', 10))
 sg.create_client = lambda url: Llm()
 sg.extract_content = _extract
+import fnbl_backend.backend as bk
+class FileManager:
+    """Never changes the menu of the real Explorer."""
+    name = "Explorer"; on = False
+    def registered(self): return self.on
+    def register(self): self.on = True
+    def unregister(self): self.on = False
+_manager = FileManager()
+bk.file_manager = lambda: _manager
 
 def palette():
     p = QPalette(); C = QPalette.ColorRole
@@ -170,6 +179,9 @@ class Ui:
                 self.targets.edit(self.targets.rowCount() - 1, name, text)
         self.backend.open_folder(WORK / "Inbox"); self.pause(400)
         self.tv = self.find("tableView")
+    def open_files(self, names):
+        """As started from the file manager"""
+        self.backend.setMode("names"); self.backend.open_files([WORK / "Inbox" / n for n in names]); self.pause(300)
     def pause(self, ms):
         end = time.monotonic() + ms / 1000
         while time.monotonic() < end:  # qWait alone starves the worker thread

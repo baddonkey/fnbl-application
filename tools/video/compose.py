@@ -36,7 +36,7 @@ def make_cursor():
 CUR=make_cursor()
 def cam_of(step):
     """The whole window, always. Only the small blue square of the hint is shown larger."""
-    if TALL: return (1110,330,660)
+    if TALL: return (600,460,660) if step['id']=='r_set' else (1110,330,660)
     return (870,330,1000) if step['id'] in ('t_loc3','t_loc4') else (720,405,1440)
 def text(im,xy,s,f,fill=(255,255,255),anchor='mm',alpha=1.0):
     if alpha<=0: return
@@ -117,6 +117,22 @@ def poster(im,t,sub,url=None,small=(),pop=True):
     text(im,(W/2,L['sub'][0]),sub[0],f(L['sub'][1]),BLUE,alpha=ease((t-sub[1])/.4))
     if url is not None: text(im,(W/2,L['url'][0]),'github.com/baddonkey/fnbl-application',f(L['url'][1]),alpha=ease((t-url)/.4))
     for i,(l,at) in enumerate(small): text(im,(W/2,L['small'][0]+i*L['small'][2]),l,f(L['small'][1],False),(205,210,220),alpha=ease((t-at)/.4))
+def menu(im,step,t):
+    """A drawing of a file manager, not a picture of a certain one"""
+    a,b,_=SAY[step['id']]['cues'][0 if REEL else 1]; chosen=a+(b-a)*.25; opened=a+(b-a)*.7; names=['IMG_2041.jpg','document (3).pdf','letter_final_v2.docx','scan_0001.pdf','scan_0002.pdf','scan_0003.pdf']
+    x,y,w,n,h=(60,420,960,40,150) if TALL else (400,110,1120,34,122); d=ImageDraw.Draw(im); d.rounded_rectangle((x,y,x+w,y+h*6+90),24,fill=(24,28,38),outline=(70,82,110),width=2); d.text((x+w/2,y+46),'Your file manager',font=font(n),fill=(170,196,240),anchor='mm')
+    for i,s in enumerate(names):
+        top=y+80+i*h; on=t>chosen+i*.09
+        if on: d.rounded_rectangle((x+14,top+4,x+w-14,top+h-4),10,fill=(0,96,176))
+        d.rounded_rectangle((x+44,top+h/2-26,x+82,top+h/2+26),5,fill=(214,222,238)); d.text((x+112,top+h/2),s,font=font(n,False),fill='white',anchor='lm')
+    q=ease((t-opened)/.25)
+    if q>0:
+        p=im.copy(); d=ImageDraw.Draw(p); mx,my,mw,mh=(290,770,750,96) if TALL else (800,400,680,80); d.rounded_rectangle((mx,my,mx+mw,my+mh*4+24),16,fill=(48,54,70),outline=(110,124,156),width=2)
+        for i,s in enumerate(('Open','Copy','Delete','FNBL: File Needs a Better Name')):
+            top=my+12+i*mh
+            if i==3 and t>opened+.6: d.rounded_rectangle((mx+10,top,mx+mw-10,top+mh),10,fill=(38,110,220))
+            d.text((mx+36,top+mh/2),s,font=font(n,i==3),fill='white',anchor='lm')
+        im.paste(Image.blend(im,p,q))
 def card(step,t,d):
     im=BG.copy(); c=step['card']; dim(im,t); plain=im.copy() if c=='hook' else None; S=W/1920 if not TALL else 1; mid=W/2; f=lambda s,b=True: font(int(s),b)
     if c=='title':
@@ -127,6 +143,9 @@ def card(step,t,d):
         messy(im,t); a=out((t-SAY['r_hook']['cues'][1][0])/.3)
         if a>0:
             im=Image.blend(im,plain,.85*a); text(im,(mid,H/2),'Good luck finding it.',f(112 if not TALL else 92),alpha=a)
+    elif c=='menu':
+        menu(im,step,t)
+        if not REEL: caption(im,step,t)
     elif c=='meet':
         poster(im,t,('Files Need Better Locations',1.3))
     elif c=='local':
