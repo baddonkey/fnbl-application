@@ -31,6 +31,9 @@ TRAINING = {
 "both3":"Check them, and click Accept Selected. The files are renamed and moved, in a single step.",
 "set1":"One last thing. In the settings, you'll find the instructions for the model. Add a copy of a template, and adapt it to your own rules.",
 "set2":"On the General tab, you can also list folders which should never be suggested.",
+"set3":"And here, you add FNBL to the menu of your file manager. Tick the box, and click OK.",
+"set4":"From now on, you can start there. Select your files, as many as you like, and right click them. On Windows 11, you find the command in Show more options.",
+"set5":"FNBL opens with just these files, and suggests better names right away. As always, nothing is renamed before you accept it.",
 "outro":"And that's it! FNBL is still an early alpha version, so please keep a backup, and try it with copies first. You'll find the user manual in the Help menu. Thanks for watching, and enjoy your tidy folders.",
 }
 REEL = {
@@ -40,6 +43,9 @@ REEL = {
 "locs":"It finds the right folder in your own filing structure, and tells you why.",
 "both":"Or it does both, in a single step.",
 "safe":"You stay in control. Nothing changes until you accept it. Every move is verified, and you can always undo it.",
+"set":"You can even start in your file manager. Just switch it on in the settings.",
+"menu":"Then, select your files, and right click them.",
+"files":"FNBL opens, and suggests better names.",
 "local":"And the AI runs in Ollama, on your own computer, or in your own network.",
 "cta":"FNBL. Free, and open source, for Windows, Mac, and Linux. Give your files a better place.",
 }
