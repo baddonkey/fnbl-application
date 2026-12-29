@@ -1,5 +1,6 @@
 module FnblApp
 AboutDialog 254.0 AboutDialog.qml
+CheckIndicator 254.0 CheckIndicator.qml
 Main 254.0 Main.qml
 SettingsDialog 254.0 SettingsDialog.qml
 TargetsDialog 254.0 TargetsDialog.qml
