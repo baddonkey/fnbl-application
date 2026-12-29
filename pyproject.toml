@@ -39,6 +39,7 @@ pythonpath = ["."]
 files = [
     "main.py",
     "FnblApp/AboutDialog.qml",
+    "FnblApp/CheckIndicator.qml",
     "FnblApp/Main.qml",
     "FnblApp/SettingsDialog.qml",
     "FnblApp/TargetsDialog.qml",

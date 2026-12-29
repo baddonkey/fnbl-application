@@ -640,7 +640,6 @@ Page {
                                         checked: modelData.chosen
                                         indicator: CheckIndicator {
                                             box: typeBox
-                                            color: palette.text
                                         }
                                         onToggled: {
                                             // later, as this check box is replaced by it
@@ -1109,34 +1108,6 @@ Page {
                     fillArea.table.contentY + direction * 14))
                 fillArea.update()
             }
-        }
-    }
-
-    // The one of the style is filled even if it is not checked
-    component CheckIndicator: Item {
-        id: checkIndicator
-        required property CheckBox box
-        property color color
-
-        x: box.leftPadding
-        anchors.verticalCenter: parent ? parent.verticalCenter : undefined
-        implicitWidth: 15
-        implicitHeight: 15
-
-        Rectangle {
-            anchors.fill: parent
-            radius: 3
-            color: "transparent"
-            border.color: checkIndicator.color
-        }
-
-        Text {
-            anchors.centerIn: parent
-            visible: checkIndicator.box.checked
-            text: "✓"
-            font.pixelSize: 13
-            font.bold: true
-            color: checkIndicator.color
         }
     }
 

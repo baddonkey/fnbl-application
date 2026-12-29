@@ -144,6 +144,9 @@ Dialog {
                     property bool before: false
                     Layout.fillWidth: true
                     Layout.minimumWidth: 0
+                    indicator: CheckIndicator {
+                        box: commandBox
+                    }
                     ToolTip.visible: hovered
                     ToolTip.text: qsTr("Right-click one or many files there to get better names for them.")
                 }
