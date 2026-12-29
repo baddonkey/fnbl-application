@@ -7,6 +7,7 @@ from pathlib import Path
 from PySide6.QtCore import QFile, Property, QModelIndex, QObject, QUrl, Signal, Slot
 from PySide6.QtGui import QDesktopServices
 
+from fnbl_backend.file_manager import file_manager
 from fnbl_backend.file_table import FileItem, FileTableModel
 from fnbl_backend.locator import Suggestion
 from fnbl_backend.macos import is_bundle
@@ -34,6 +35,7 @@ class Batch:
 class Backend(QObject):
     treeReloaded = Signal()
     folderOpened = Signal(QModelIndex)
+    filesOpened = Signal()
     messageChanged = Signal()
     runningChanged = Signal()
     progressChanged = Signal()
@@ -56,6 +58,7 @@ class Backend(QObject):
         self._targets = targets
         self._settings = settings
         self._folder: Path | None = None
+        self._files: list[Path] | None = None  # shown instead of a folder
         self._worker: SuggestWorker | MoveWorker | ScanWorker | None = None
         self._history: list[Batch] = []  # of both modes, to be undone in reverse order
         self._done: list[tuple[Path, Path]] = []  # results of the running move or undo
@@ -155,7 +158,21 @@ class Backend(QObject):
         self.open_folder(Path(folder_url.toLocalFile()))
         self._settings.source_folder = folder_url.toLocalFile()
 
+    def open_files(self, files: list[Path]):
+        """Only these files, chosen in the file manager, until a folder is opened."""
+        self._files = list(files)
+        self._folder = None
+        self._tree.clear()
+        self._tree.add_leaf(f"Chosen files ({len(files)})")
+        self._reload_files()
+        self.treeReloaded.emit()
+        self.filesOpened.emit()
+
+    def suggest_all(self):
+        self.suggest(range(self._table.rowCount()))
+
     def open_folder(self, folder: Path):
+        self._files = None
         self._tree.clear()
         root = self._tree.add_node(self._tree, folder.name or str(folder), str(folder))
         self._tree.load_children(root.index())
@@ -167,6 +184,8 @@ class Backend(QObject):
         if path:
             self._folder = Path(path)
             self._set_message(path)
+            self._reload_files()
+        elif self._files is not None:
             self._reload_files()
 
     @Slot(QModelIndex)
@@ -181,6 +200,9 @@ class Backend(QObject):
         self._reload_files()
 
     def _reload_files(self):
+        if self._files is not None:
+            self._table.show_files(self._files)
+            return
         if self._folder is None:
             return
         try:
@@ -223,16 +245,16 @@ class Backend(QObject):
             self._set_message(f"Cannot show {item.path}")
 
     @Slot("QStringList")
-    def deleteFiles(self, names: list[str]):
+    def deleteFiles(self, paths: list[str]):
         """Move files to the recycle bin, never folders. Without a recycle bin, as on some
         network drives, they stay where they are.
 
-        By name, as the rows may have changed while the user was asked."""
+        By path, as the rows may have changed while the user was asked."""
         if self._worker is not None:
             return
         deleted, failed = [], []
-        for name in names:
-            row = self._table.row_of(self._folder / name)
+        for path in paths:
+            row = self._table.row_of(Path(path))
             item = self._table.item_at(row)
             if not item or item.is_folder:
                 continue
@@ -258,7 +280,8 @@ class Backend(QObject):
     @Slot(str)
     def setMode(self, mode: str):
         self._table.set_mode(mode)
-        self._settings.setMode(mode)
+        if self._files is None:  # not the mode for the next start otherwise
+            self._settings.setMode(mode)
 
     @Slot("QVariantList")
     def suggest(self, rows):
@@ -333,10 +356,15 @@ class Backend(QObject):
         worker = RenameWorker(jobs, self._targets.cache, parent=self)
         self._start_moving(worker, self._rename_finished)
 
+    def _renamed(self, old: Path, new: Path, note: str = ""):
+        self._table.renamed(old, new, note)
+        if self._files is not None:
+            self._files = [new if file == old else file for file in self._files]
+
     @Slot()
     def _rename_finished(self):
         for old, new in self._done:
-            self._table.renamed(old, new, f"Renamed, before: {old.name}")
+            self._renamed(old, new, f"Renamed, before: {old.name}")
         for old, message in self._problems:
             row = self._table.row_of(old)
             item = self._table.item_at(row)
@@ -562,7 +590,7 @@ class Backend(QObject):
         for source, new in self._done:
             row = self._table.row_of(source)
             if new.parent == source.parent:
-                self._table.renamed(source, new, f"Renamed, before: {source.name}")
+                self._renamed(source, new, f"Renamed, before: {source.name}")
             elif row >= 0:
                 self._table.remove(row)
         for source, message in self._problems:
@@ -585,7 +613,7 @@ class Backend(QObject):
         undone = {original for original, _ in self._done}
         for original, current in reversed(batch.pairs):
             if original in undone and original.parent == current.parent:  # only renamed
-                self._table.renamed(current, original)
+                self._renamed(current, original)
         remaining = [pair for pair in batch.pairs if pair[0] not in undone]
         # If nothing worked, drop the batch, or it would block the older ones.
         if remaining and (undone or self._worker.cancelled):
@@ -608,6 +636,32 @@ class Backend(QObject):
             self._tree.sync(folder)
         for target in self._targets.targets:
             self._targets.structure_changed(target)
+
+    # -- the command in the menu of the file manager
+
+    @Slot(result=str)
+    def fileManager(self) -> str:
+        """Its name, empty if there is no supported one."""
+        manager = file_manager()
+        return manager.name if manager else ""
+
+    @Slot(result=bool)
+    def fileManagerCommand(self) -> bool:
+        manager = file_manager()
+        return manager is not None and manager.registered()
+
+    @Slot(bool)
+    def setFileManagerCommand(self, wanted: bool):
+        manager = file_manager()
+        if manager is None or manager.registered() == wanted:
+            return
+        try:
+            manager.register() if wanted else manager.unregister()
+        except OSError as error:
+            logger.exception("Changing the command of %s failed", manager.name)
+            self._set_message(f"Cannot change the menu of {manager.name}: {error}")
+        else:
+            self._set_message(f"{'Added to' if wanted else 'Removed from'} the menu of {manager.name}")
 
     # -- the worker, only one at a time
 

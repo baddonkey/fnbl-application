@@ -46,6 +46,7 @@ class Settings(QObject):
         super().__init__(parent)
         self._path = Path(path)
         self._values = self.DEFAULTS.copy()
+        self._changed: set[str] = set()  # by this window
 
         data = {}
         try:
@@ -212,12 +213,22 @@ class Settings(QObject):
             ]
         )
 
+    def _merged(self) -> dict:
+        """Several windows may be open: keep what another one saved, unless changed here."""
+        try:
+            saved = json.loads(self._path.read_text(encoding="utf-8"))
+            others = {k: saved[k] for k in self.DEFAULTS if k in saved and k not in self._changed}
+        except (OSError, ValueError, TypeError):
+            return self._values
+        return self._values | others
+
     def _store(self, **changes):
         self._values = self._values | changes
+        self._changed |= changes.keys()
         self._path.parent.mkdir(parents=True, exist_ok=True)
         temporary_path = self._path.with_suffix(".json.tmp")
         temporary_path.write_text(
-            json.dumps(self._values, indent=4, ensure_ascii=False) + "\n", encoding="utf-8"
+            json.dumps(self._merged(), indent=4, ensure_ascii=False) + "\n", encoding="utf-8"
         )
         temporary_path.replace(self._path)
         self.settingsChanged.emit()

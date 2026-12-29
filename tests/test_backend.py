@@ -442,7 +442,8 @@ def test_delete_only_files_by_name(env, monkeypatch):
         return path.name != "b.pdf"
 
     monkeypatch.setattr("fnbl_backend.backend._move_to_trash", trash)
-    backend.deleteFiles(["folder", "a.pdf", "b.pdf", "missing.pdf"])
+    names = ("folder", "a.pdf", "b.pdf", "missing.pdf")
+    backend.deleteFiles([str(source / name) for name in names])
     assert asked == ["a.pdf", "b.pdf"]
     assert [table.filenameAt(row) for row in range(table.rowCount())] == ["folder", "b.pdf", "c.pdf"]
     assert "1 moved to the recycle bin, 1 failed" in backend.message

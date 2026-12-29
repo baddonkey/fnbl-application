@@ -20,7 +20,7 @@ dependencies = [
 dev = ["pytest"]
 
 [project.scripts]
-fnbl-application = "fnbl_backend.app:main"
+fnbl-application = "fnbl_backend.start:main"
 
 [tool.setuptools]
 packages = ["FnblApp", "fnbl_backend"]
@@ -49,6 +49,8 @@ files = [
     "fnbl_backend/app.py",
     "fnbl_backend/backend.py",
     "fnbl_backend/content.py",
+    "fnbl_backend/explorer_command.py",
+    "fnbl_backend/file_manager.py",
     "fnbl_backend/file_table.py",
     "fnbl_backend/folder_mover.py",
     "fnbl_backend/llm.py",
@@ -60,6 +62,7 @@ files = [
     "fnbl_backend/prompts.py",
     "fnbl_backend/scan_worker.py",
     "fnbl_backend/settings.py",
+    "fnbl_backend/start.py",
     "fnbl_backend/structure.py",
     "fnbl_backend/structure_cache.py",
     "fnbl_backend/suggest.py",

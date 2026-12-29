@@ -23,6 +23,10 @@ Dialog {
         tokenLimitBox.value = settings.tokenLimit
         blacklistField.text = settings.blacklist
         blacklistField.cursorPosition = 0
+        const fileManager = backend.fileManager()
+        commandBox.visible = fileManager !== ""
+        commandBox.text = qsTr("Show \"FNBL: File Needs a Better Name\" in the menu of files (%1)").arg(fileManager)
+        commandBox.checked = commandBox.before = backend.fileManagerCommand()
         nameEditor.load(settings.namePrompts, settings.namePrompt)
         locationEditor.load(settings.locationPrompts, settings.locationPrompt)
     }
@@ -32,6 +36,8 @@ Dialog {
                       nameEditor.templates, locationEditor.templates)
         settings.saveLimits(folderLimitBox.typed(), tokenLimitBox.typed())
         settings.saveBlacklist(blacklistField.text)
+        if (commandBox.checked !== commandBox.before)
+            backend.setFileManagerCommand(commandBox.checked)
     }
 
     component LimitBox: SpinBox {
@@ -130,6 +136,16 @@ Dialog {
                     selectByMouse: true
                     ToolTip.visible: hovered
                     ToolTip.text: qsTr("The LLM never suggests these folders and their subfolders. You can still choose them yourself.")
+                }
+
+                CheckBox {
+                    id: commandBox
+                    objectName: "commandBox"
+                    property bool before: false
+                    Layout.fillWidth: true
+                    Layout.minimumWidth: 0
+                    ToolTip.visible: hovered
+                    ToolTip.text: qsTr("Right-click one or many files there to get better names for them.")
                 }
 
                 Item {

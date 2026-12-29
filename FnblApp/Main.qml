@@ -304,12 +304,12 @@ Page {
     Dialog {
         id: deleteDialog
         objectName: "deleteDialog"
-        property var names: []
+        property var paths: []
 
         function show(files) {
-            names = files.map(row => tableModel.filenameAt(row))
+            paths = files.map(row => tableModel.pathAt(row))
             question.text = files.length > 1 ? qsTr("Move %1 files to the recycle bin?").arg(files.length)
-                : qsTr("Move \"%1\" to the recycle bin?").arg(names[0])
+                : qsTr("Move \"%1\" to the recycle bin?").arg(tableModel.filenameAt(files[0]))
             open()
         }
 
@@ -319,7 +319,7 @@ Page {
         modal: true
         focus: true
         closePolicy: Popup.CloseOnEscape
-        onAccepted: backend.deleteFiles(names)
+        onAccepted: backend.deleteFiles(paths)
 
         Label {
             id: question
@@ -395,6 +395,11 @@ Page {
             treeView.expandToIndex(index)
             Qt.callLater(() => treeView.selectionModel.setCurrentIndex(
                 index, ItemSelectionModel.ClearAndSelect))
+        }
+
+        // After the tree has cleared the selection
+        function onFilesOpened() {
+            Qt.callLater(() => Qt.callLater(() => tableView.selectAll()))
         }
 
         function onTargetsMissing() {
@@ -697,11 +702,15 @@ Page {
 
                     Keys.onPressed: event => {
                         if (event.matches(StandardKey.SelectAll)) {
-                            for (let row = 0; row < rows; ++row)
-                                selectionModel.select(index(row, 0),
-                                    ItemSelectionModel.Select | ItemSelectionModel.Rows)
+                            selectAll()
                             event.accepted = true
                         }
+                    }
+
+                    function selectAll() {
+                        for (let row = 0; row < tableModel.rowCount(); ++row)
+                            selectionModel.select(tableModel.index(row, 0),
+                                ItemSelectionModel.Select | ItemSelectionModel.Rows)
                     }
 
                     function selectRow(row, modifiers) {
