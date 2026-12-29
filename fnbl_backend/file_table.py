@@ -257,6 +257,11 @@ class FileTableModel(QAbstractTableModel):
         item = self.item_at(row)
         return item.path.name if item else ""
 
+    @Slot(int, result=str)
+    def pathAt(self, row: int) -> str:
+        item = self.item_at(row)
+        return str(item.path) if item else ""
+
     @Slot(int, result=bool)
     def isFolderAt(self, row: int) -> bool:
         item = self.item_at(row)
@@ -349,6 +354,20 @@ class FileTableModel(QAbstractTableModel):
             self._update(items)
         else:
             self._folder = folder
+            self._show(items)
+
+    def show_files(self, paths: list[Path]):
+        """List exactly these files, also of several folders, as far as they exist. Again with
+        the same ones, the suggestions and the selection stay."""
+        known = {item.path: item for item in self._all}
+        paths = sorted(
+            {path for path in paths if path.is_file()}, key=lambda path: (path.name.lower(), path)
+        )
+        items = [known.get(path) or FileItem(path) for path in paths]
+        if self._folder is None and self._all:
+            self._update(items)
+        else:
+            self._folder = None
             self._show(items)
 
     def clear(self):

@@ -21,6 +21,12 @@ class TreeModel(QStandardItemModel):
         parent.appendRow(item)
         return item
 
+    def add_leaf(self, name: str) -> QStandardItem:
+        """A node which is not a folder."""
+        item = QStandardItem(name)
+        self.appendRow(item)
+        return item
+
     def _create(self, name: str, absolute_path: str) -> QStandardItem:
         item = QStandardItem(name)
         item.setData(absolute_path, self.AbsolutePathRole)

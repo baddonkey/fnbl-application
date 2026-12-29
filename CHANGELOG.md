@@ -5,6 +5,12 @@ All notable changes of FNBL. The versions follow [semantic versioning](https://s
 
 ## [Unreleased]
 
+- New command *FNBL: File Needs a Better Name* in the menu of the file manager, for one or many selected files. It opens
+  them in FNBL and suggests names. Switch it on in the settings, or with `--register`. For Explorer, Finder, GNOME Files,
+  Dolphin, Nemo and Caja.
+- `fnbl-application FILE ...` opens exactly these files, and suggests names for them.
+- Several open windows do not overwrite the settings of each other anymore.
+
 ## [0.3.0] - 2026-12-28
 
 - FNBL also supports macOS, and is tested there.

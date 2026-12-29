@@ -106,6 +106,21 @@ far are kept.
 
 ![The progress](manual/progress.png)
 
+### Directly from the file manager
+
+You can also start with the files in Explorer, Finder or the file manager of Linux. Switch it on once: click the gear, tick
+*Show "FNBL: File Needs a Better Name" in the menu of files*, and click *OK*.
+
+1. Select one or many files, right-click them, and choose **FNBL: File Needs a Better Name**.
+   * **Windows 11**: it is below *Show more options*. *Shift* and right-click shows it immediately.
+   * **macOS**: it is below *Quick Actions* or *Services*. If it is missing, switch it on in *System Settings > Keyboard >
+     Keyboard Shortcuts > Services*.
+   * **GNOME Files** and **Caja**: it is below *Scripts*.
+2. FNBL opens with only these files, all of them selected, and asks the LLM for names.
+3. Check the names, and click *Rename Selected*. Nothing is renamed before.
+
+Folders in the selection are ignored. *Open Folder* leaves the chosen files and shows a folder again.
+
 **Good to know**
 
 * The file stays in its folder.
@@ -282,6 +297,7 @@ If a file cannot be read this way, the LLM only gets its filename. A hint is esp
 | **... is locked** (macOS) | Select it in the Finder, choose *File > Get Info*, and remove the tick at *Locked* |
 | macOS denies access to a folder | Allow it in *System Settings > Privacy & Security > Files and Folders*, then start FNBL again |
 | Apps are suggested as locations (macOS) | Refresh the target in *Targets*, it was read by an older version |
+| The command in the menu of the file manager does nothing | FNBL was moved or updated. Switch the command on again in the settings |
 | **The PDF is password protected** | FNBL cannot read it. Type the name or choose the location yourself |
 | A folder like `.fnbl-1a2b3c4d` is left over | A move was interrupted, for example by a power cut. **Look into it before you delete it, it may contain your original files** |
 

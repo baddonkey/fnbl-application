@@ -175,6 +175,25 @@ fnbl-application -f document.pdf          # only print the suggestion
 fnbl-application -f document.pdf --move   # move the file as well
 ```
 
+Open exactly these files in the window, and suggest better names for them:
+
+```shell
+fnbl-application scan_0001.pdf scan_0002.pdf
+fnbl-application --files-from list.txt    # one per line, - for standard input
+```
+
+### In the menu of the file manager
+
+*FNBL: File Needs a Better Name* does the same for all files selected in Explorer (Windows), Finder (macOS), GNOME Files,
+Dolphin, Nemo or Caja (Linux). Switch it on in the settings, or with:
+
+```shell
+fnbl-application --register
+fnbl-application --unregister   # also before uninstalling FNBL
+```
+
+It is only added for the current user. After moving FNBL or its Python environment, register it again.
+
 Settings, targets and the log (including all renames and moves, and the prompts and answers of the LLM) are in `~/.fnbl-application`.
 
 Add `--hint "client Acme"` to give a direction.
